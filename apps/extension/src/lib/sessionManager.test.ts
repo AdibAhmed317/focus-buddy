@@ -30,6 +30,24 @@ describe('SessionManager', () => {
     expect((await b.getSessions()).find((x) => x.id === s.id)!.soundsPlayed).toBe(1);
   });
 
+  it('keeps both updates when two handlers wake up together after a restart', async () => {
+    const s = await new SessionManager().startSession('FOCUS');
+    const b = new SessionManager(); // fresh service worker, two events at once
+    // Real storage replies arrive separately: let the second read come back later.
+    const get = vi.mocked(chrome.storage.local.get).getMockImplementation() as unknown as (
+      k: string[],
+    ) => Promise<unknown>;
+    let calls = 0;
+    vi.mocked(chrome.storage.local.get).mockImplementation((async (k: string[]) => {
+      const snapshot = await get(k);
+      if (++calls === 2) await new Promise((r) => setTimeout(r, 5));
+      return snapshot;
+    }) as never);
+    await Promise.all([b.incrementSoundCount(), b.recordCheckIn(s.id, 'missed')]);
+    const saved = (await b.getSessions()).find((x) => x.id === s.id)!;
+    expect([saved.soundsPlayed, saved.missedCount]).toEqual([1, 1]);
+  });
+
   it('records check-ins only for the active session', async () => {
     const m = new SessionManager();
     const s = await m.startSession('FOCUS', undefined, '  write the report ');

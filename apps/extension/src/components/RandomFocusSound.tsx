@@ -267,6 +267,19 @@ const RandomFocusSound = ({
           }
         : undefined;
 
+    // One payload for both start paths, so neither can drop a setting.
+    const startSettings = {
+      minMinutes,
+      maxMinutes,
+      selectedSound,
+      customSounds,
+      sessionMode,
+      deepFocusConfig,
+      task,
+      checkInsEnabled,
+      speakTask,
+    };
+
     // In popup: open dedicated small window and let that instance own the timers
     if (launchesWindowOnStart) {
       try {
@@ -307,17 +320,7 @@ const RandomFocusSound = ({
 
         isRunningRef.current = true;
         setIsRunning(true);
-        await sendMessage('START_TIMER', {
-          minMinutes,
-          maxMinutes,
-          selectedSound,
-          customSounds,
-          sessionMode,
-          deepFocusConfig,
-          task,
-          checkInsEnabled,
-          speakTask,
-        });
+        await sendMessage('START_TIMER', startSettings);
       } catch (error) {
         console.error('Error opening focus window or starting timer:', error);
         alert('Failed to start session. Please try again.');
@@ -333,14 +336,7 @@ const RandomFocusSound = ({
     if (starting) return;
     setStarting(true);
     try {
-      await sendMessage('START_TIMER', {
-        minMinutes,
-        maxMinutes,
-        selectedSound,
-        customSounds,
-        sessionMode,
-        deepFocusConfig,
-      });
+      await sendMessage('START_TIMER', startSettings);
       isRunningRef.current = true;
       setIsRunning(true);
     } catch (error) {

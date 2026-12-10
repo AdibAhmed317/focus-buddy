@@ -51,6 +51,7 @@ declare const chrome: {
   };
   tabs?: {
     create(createProperties: { url: string }): void;
+    query(queryInfo: { windowId?: number }): Promise<{ url?: string }[]>;
   };
   windows?: {
     create(

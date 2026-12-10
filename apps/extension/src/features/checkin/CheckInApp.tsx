@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { driftedLine } from '@/lib/checkIns';
 import type { CheckInAnswer } from '@/lib/sessionManager';
 
@@ -13,6 +13,8 @@ const DRIFTED_LINE_MS = 2000;
 export function CheckInApp() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [drifted, setDrifted] = useState(false);
+  // One answer per window: a double click or a late Escape must not send a second one.
+  const answered = useRef(false);
 
   useEffect(() => {
     chrome.runtime.sendMessage({ type: 'GET_PENDING_CHECKIN' }, (reply: Pending | null) => {
@@ -22,7 +24,8 @@ export function CheckInApp() {
   }, []);
 
   const answer = async (a: CheckInAnswer) => {
-    if (!pending) return;
+    if (!pending || answered.current) return;
+    answered.current = true;
     await chrome.runtime.sendMessage({ type: 'CHECKIN_ANSWER', id: pending.id, answer: a });
     if (a === 'drifted') {
       setDrifted(true);

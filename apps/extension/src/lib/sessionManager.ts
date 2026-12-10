@@ -165,11 +165,19 @@ export class SessionManager {
   }
 
   // A restarted service worker loses currentSession; adopt the newest unfinished one from storage.
-  private async restore(): Promise<void> {
-    if (this.currentSession) return;
-    const sessions = await this.getSessions();
-    this.currentSession =
-      sessions.find((s) => s.status === 'active' || s.status === 'paused') ?? null;
+  // Handlers that wake together share one read, so neither overwrites the other's update.
+  private restoring: Promise<void> | null = null;
+  private restore(): Promise<void> {
+    if (this.currentSession) return Promise.resolve();
+    this.restoring ??= this.getSessions()
+      .then((sessions) => {
+        this.currentSession ??=
+          sessions.find((s) => s.status === 'active' || s.status === 'paused') ?? null;
+      })
+      .finally(() => {
+        this.restoring = null;
+      });
+    return this.restoring;
   }
 
   async recordCheckIn(sessionId: string, answer: CheckInAnswer): Promise<boolean> {
