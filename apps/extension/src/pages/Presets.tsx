@@ -37,25 +37,12 @@ import {
   DeepFocusConfig,
   EnforcementLevel,
 } from '@/lib/deepFocusTypes';
-
-interface BlockedSite {
-  id: string;
-  url: string;
-  addedAt: number;
-}
-
-interface FocusPreset {
-  id: string;
-  name: string;
-  minMinutes: number;
-  maxMinutes: number;
-  sound: string;
-  blockedSites?: BlockedSite[];
-  createdAt: number;
-  // Deep Focus Mode support
-  mode?: SessionMode;
-  deepFocusConfig?: DeepFocusConfig;
-}
+import {
+  loadPresets,
+  startPreset,
+  type BlockedSite,
+  type FocusPreset,
+} from '@/lib/presets';
 
 export default function Presets() {
   const navigate = useNavigate();
@@ -78,13 +65,12 @@ export default function Presets() {
 
   useEffect(() => {
     if (!isPro) return;
-    loadPresets();
+    refreshPresets();
   }, [isPro]);
 
-  const loadPresets = async () => {
+  const refreshPresets = async () => {
     try {
-      const result = await chrome.storage.local.get(['focusPresets']);
-      setPresets(result.focusPresets || []);
+      setPresets(await loadPresets());
     } catch (error) {
       console.error('Failed to load presets:', error);
     }
@@ -142,28 +128,7 @@ export default function Presets() {
 
   const applyPreset = async (preset: FocusPreset) => {
     try {
-      // Update blocklist if preset has blocked sites
-      const blockedSites = preset.blockedSites || [];
-      if (blockedSites.length > 0) {
-        await chrome.runtime.sendMessage({
-          type: 'UPDATE_BLOCKLIST',
-          sites: blockedSites,
-        });
-      }
-
-      // Apply preset with Deep Focus support (default to FOCUS for backward compatibility)
-      const mode: SessionMode = preset.mode || 'FOCUS';
-      const deepFocusConfig: DeepFocusConfig | undefined =
-        preset.deepFocusConfig;
-
-      await chrome.runtime.sendMessage({
-        type: 'START_TIMER',
-        minMinutes: preset.minMinutes,
-        maxMinutes: preset.maxMinutes,
-        selectedSound: preset.sound,
-        sessionMode: mode,
-        deepFocusConfig: deepFocusConfig,
-      });
+      await startPreset(preset);
       navigate('/');
     } catch (error) {
       console.error('Failed to apply preset:', error);
