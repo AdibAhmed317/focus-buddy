@@ -181,7 +181,9 @@ let focusWindowBounds = { ...DEFAULT_FOCUS_WINDOW_BOUNDS };
 
 const getState = (): Promise<State> =>
   new Promise((resolve) => {
-    chrome.storage.local.get(Object.keys(DEFAULT_STATE), (items) => {
+    // The Deep Focus keys are optional (not in DEFAULT_STATE) but must still be read back.
+    const keys = [...Object.keys(DEFAULT_STATE), 'sessionMode', 'deepFocusConfig', 'emergencyLockActive', 'emergencyLockEndTime'];
+    chrome.storage.local.get(keys, (items) => {
       resolve({ ...DEFAULT_STATE, ...items });
     });
   });
