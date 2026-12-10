@@ -62,7 +62,9 @@ declare const chrome: {
         focused?: boolean;
       },
       callback?: (window: { id: number } | null) => void,
-    ): void;
+    ): Promise<{ id?: number } | undefined>;
+    get(windowId: number): Promise<{ id?: number; focused: boolean }>;
+    remove(windowId: number): Promise<void>;
     update(
       windowId: number,
       updateInfo: {
@@ -109,6 +111,9 @@ declare const chrome: {
       callback?: (notificationId: string) => void,
     ): void;
     clear(notificationId: string, callback?: () => void): void;
+    onButtonClicked: {
+      addListener(callback: (notificationId: string, buttonIndex: number) => void): void;
+    };
   };
   offscreen?: {
     Reason?: {

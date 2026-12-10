@@ -1,5 +1,6 @@
 // Chrome extension background service worker using alarms + offscreen audio
-import { SessionManager } from './lib/sessionManager';
+import { SessionManager, type CheckInAnswer } from './lib/sessionManager';
+import { checkInQuestion } from './lib/checkIns';
 import { DeepFocusBlocker } from './lib/deepFocusBlocker';
 import { SessionMode, DeepFocusConfig } from './lib/deepFocusTypes';
 
@@ -19,6 +20,19 @@ interface State {
   deepFocusConfig?: DeepFocusConfig;
   emergencyLockActive?: boolean;
   emergencyLockEndTime?: number | null;
+
+  // Task check-ins
+  currentTask: string;
+  checkInsEnabled: boolean;
+  speakTask: boolean;
+  pendingCheckIn: PendingCheckIn | null;
+}
+
+interface PendingCheckIn {
+  id: string;
+  sessionId: string;
+  windowId: number | null;
+  notificationId: string | null;
 }
 
 interface BlockedSite {
@@ -170,6 +184,10 @@ const DEFAULT_STATE: State = {
   customSounds: [],
   nextSoundAt: null,
   pausedRemainingMs: null,
+  currentTask: '',
+  checkInsEnabled: true,
+  speakTask: true,
+  pendingCheckIn: null,
 };
 
 const OFFSCREEN_URL = chrome.runtime.getURL('offscreen.html');
@@ -350,6 +368,149 @@ const triggerSound = async () => {
   }
 };
 
+// ---- Task check-ins ----
+
+const CHECKIN_TIMEOUT_ALARM = 'focus-buddy-checkin-timeout';
+const CHECKIN_NOTIFICATION_PREFIX = 'checkin-';
+
+const closeCheckInSurfaces = async (p: PendingCheckIn, closeWindow: boolean) => {
+  await chrome.alarms.clear(CHECKIN_TIMEOUT_ALARM);
+  if (closeWindow && p.windowId !== null) {
+    chrome.windows.remove(p.windowId).catch(() => {});
+  }
+  if (p.notificationId) chrome.notifications.clear(p.notificationId);
+};
+
+// First answer wins: anything carrying an id that is no longer pending is ignored.
+const resolveCheckIn = async (
+  id: string,
+  answer: CheckInAnswer,
+  closeWindow: boolean,
+): Promise<boolean> => {
+  const { pendingCheckIn } = await getState();
+  if (!pendingCheckIn || pendingCheckIn.id !== id) return false;
+  // Clear first, so the window close this causes is not counted again as missed.
+  await setState({ pendingCheckIn: null });
+  await sessionManager.recordCheckIn(pendingCheckIn.sessionId, answer);
+  await closeCheckInSurfaces(pendingCheckIn, closeWindow);
+  return true;
+};
+
+// Stop, pause or a new start: close any open check-in without counting it.
+const discardCheckIn = async () => {
+  const { pendingCheckIn } = await getState();
+  if (!pendingCheckIn) return;
+  await setState({ pendingCheckIn: null });
+  await closeCheckInSurfaces(pendingCheckIn, true);
+};
+
+const showCheckInNotification = async (id: string, question: string): Promise<string | null> => {
+  const notificationId = CHECKIN_NOTIFICATION_PREFIX + id;
+  try {
+    await chrome.notifications.create(notificationId, {
+      type: 'basic',
+      iconUrl: chrome.runtime.getURL('icon-128.png'),
+      title: 'Focus Buddy',
+      message: question,
+      buttons: [{ title: 'On task' }, { title: 'Drifted' }],
+      requireInteraction: true,
+    });
+    return notificationId;
+  } catch (error) {
+    console.warn('Check-in notification failed:', error);
+    return null;
+  }
+};
+
+const openCheckIn = async () => {
+  const state = await getState();
+  if (!state.checkInsEnabled) return;
+  const session = sessionManager.getCurrentSession();
+  if (!session) return;
+
+  // A check-in still open when the next reminder fires counts as missed.
+  const previous = state.pendingCheckIn;
+  if (previous) {
+    await sessionManager.recordCheckIn(previous.sessionId, 'missed');
+    if (previous.notificationId) chrome.notifications.clear(previous.notificationId);
+  }
+
+  const pending: PendingCheckIn = {
+    id: crypto.randomUUID(),
+    sessionId: session.id,
+    windowId: null,
+    notificationId: null,
+  };
+  // Stored before the old window closes, so its onRemoved no longer matches.
+  await setState({ pendingCheckIn: pending });
+  if (previous?.windowId != null) {
+    chrome.windows.remove(previous.windowId).catch(() => {});
+  }
+
+  const question = checkInQuestion(state.currentTask);
+  try {
+    const win = await chrome.windows.create({
+      url: chrome.runtime.getURL(`checkin.html?id=${pending.id}`),
+      type: 'popup',
+      width: 360,
+      height: 220,
+      focused: true,
+    });
+    pending.windowId = win?.id ?? null;
+  } catch (error) {
+    console.warn('Check-in window failed:', error);
+  }
+  await setState({ pendingCheckIn: { ...pending } });
+  await chrome.alarms.create(CHECKIN_TIMEOUT_ALARM, { delayInMinutes: 1 });
+
+  if (state.speakTask && state.currentTask.trim()) {
+    try {
+      await ensureOffscreen();
+      await chrome.runtime.sendMessage({ type: 'SPEAK', text: question });
+    } catch (error) {
+      console.warn('Speaking the check-in failed:', error);
+    }
+  }
+
+  // Windows often cannot raise Chrome over another app; fall back to a notification too.
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  let inFront = false;
+  if (pending.windowId !== null) {
+    try {
+      inFront = (await chrome.windows.get(pending.windowId)).focused;
+    } catch {
+      inFront = false;
+    }
+  }
+  if (!inFront) {
+    const current = (await getState()).pendingCheckIn;
+    if (current?.id !== pending.id) return; // already answered
+    const notificationId = await showCheckInNotification(pending.id, question);
+    await setState({ pendingCheckIn: { ...current, notificationId } });
+  }
+};
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name !== CHECKIN_TIMEOUT_ALARM) return;
+  const { pendingCheckIn } = await getState();
+  if (pendingCheckIn) await resolveCheckIn(pendingCheckIn.id, 'missed', true);
+});
+
+chrome.notifications.onButtonClicked.addListener(
+  (notificationId: string, buttonIndex: number) => {
+    if (!notificationId.startsWith(CHECKIN_NOTIFICATION_PREFIX)) return;
+    const id = notificationId.slice(CHECKIN_NOTIFICATION_PREFIX.length);
+    resolveCheckIn(id, buttonIndex === 0 ? 'on' : 'drifted', true);
+  },
+);
+
+chrome.windows.onRemoved.addListener(async (windowId: number) => {
+  const { pendingCheckIn } = await getState();
+  if (pendingCheckIn && pendingCheckIn.windowId === windowId) {
+    await resolveCheckIn(pendingCheckIn.id, 'missed', false);
+  }
+});
+
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   console.log('===== Alarm triggered =====');
   console.log('Alarm name:', alarm.name);
@@ -385,6 +546,9 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   // Trigger sound with offscreen readiness and redundancy
   await triggerSound();
 
+  // Ask whether the user is still on task (after the sound, as the spec orders it)
+  await openCheckIn();
+
   // Schedule next sound
   await scheduleNextSound(state);
 
@@ -409,6 +573,23 @@ chrome.runtime.onMessage.addListener(
           break;
         }
 
+        case 'GET_PENDING_CHECKIN': {
+          const pending = state.pendingCheckIn;
+          sendResponse(
+            pending
+              ? { id: pending.id, question: checkInQuestion(state.currentTask), task: state.currentTask }
+              : null,
+          );
+          break;
+        }
+
+        case 'CHECKIN_ANSWER': {
+          // The page closes its own window (after showing the drifted line), so keep it open here.
+          const ok = await resolveCheckIn(request.id, request.answer, false);
+          sendResponse({ success: ok });
+          break;
+        }
+
         case 'start':
         case 'START_TIMER': {
           console.log('START_TIMER received');
@@ -422,7 +603,10 @@ chrome.runtime.onMessage.addListener(
             sessionMode === 'DEEP_FOCUS' ? request.deepFocusConfig : undefined;
 
           // Start new focus session with mode support
-          await sessionManager.startSession(sessionMode, deepFocusConfig);
+          const currentTask =
+            typeof request.task === 'string' ? request.task.trim().slice(0, 80) : state.currentTask;
+          await discardCheckIn();
+          await sessionManager.startSession(sessionMode, deepFocusConfig, currentTask);
 
           const nextState: State = {
             ...state,
@@ -440,6 +624,10 @@ chrome.runtime.onMessage.addListener(
             selectedSound: request.selectedSound ?? state.selectedSound,
             customSounds: request.customSounds ?? state.customSounds,
             pausedRemainingMs: null,
+            currentTask,
+            checkInsEnabled: request.checkInsEnabled ?? state.checkInsEnabled,
+            speakTask: request.speakTask ?? state.speakTask,
+            pendingCheckIn: null,
           };
           await setState(nextState);
 
@@ -476,6 +664,7 @@ chrome.runtime.onMessage.addListener(
 
           // End focus session
           const endStatus = request.completed ? 'completed' : 'cancelled';
+          await discardCheckIn();
           await sessionManager.endSession(endStatus);
 
           await setState({
@@ -507,6 +696,7 @@ chrome.runtime.onMessage.addListener(
           }
 
           // Pause focus session
+          await discardCheckIn();
           await sessionManager.pauseSession();
 
           const now = Date.now();

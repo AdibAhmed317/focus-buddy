@@ -207,6 +207,14 @@ let lastTriggeredId = '';
 // Listen for messages
 chrome.runtime.onMessage.addListener((msg: any): void => {
   console.log('Offscreen received message:', msg?.type);
+  if (msg?.type === 'SPEAK') {
+    if (typeof speechSynthesis === 'undefined') {
+      console.warn('speechSynthesis is not available in the offscreen document');
+      return;
+    }
+    speechSynthesis.speak(new SpeechSynthesisUtterance(String(msg.text ?? '')));
+    return;
+  }
   if (msg?.type !== 'PLAY_SOUND') {
     console.log('Ignoring non-PLAY_SOUND message');
     return;
