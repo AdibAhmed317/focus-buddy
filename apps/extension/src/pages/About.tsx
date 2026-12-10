@@ -1,6 +1,8 @@
 // Edit these to change what the About page shows.
 const MAKER = {
   name: 'Adib Ahmed',
+  email: 'adib.ah.official069@gmail.com',
+  site: 'https://adibahmed.vercel.app',
   github: 'https://github.com/AdibAhmed317',
 };
 
@@ -25,28 +27,38 @@ export default function About() {
       <section className='border-t border-rule px-4 py-4'>
         <h2 className='font-display font-extrabold text-lg'>Made by {MAKER.name}</h2>
         <p className='mt-1'>
-          I build Chrome extensions and web apps. Focus Buddy is one of them: a
-          small helper that keeps you honest about where your time goes.
+          I build websites, custom software, mobile apps and browser extensions.
+          Focus Buddy is one of them.
         </p>
-        <p className='mt-2'>
-          <a href={MAKER.github} target='_blank' rel='noreferrer' className={linkClass}>
-            GitHub
-          </a>
-        </p>
+        <ul className='mt-2 flex flex-wrap gap-x-4 gap-y-1'>
+          <li>
+            <a href={MAKER.site} target='_blank' rel='noreferrer' className={linkClass}>
+              Portfolio
+            </a>
+          </li>
+          <li>
+            <a href={MAKER.github} target='_blank' rel='noreferrer' className={linkClass}>
+              GitHub
+            </a>
+          </li>
+        </ul>
       </section>
 
       <section className='border-t border-rule px-4 py-4'>
         <div className='rounded-xl bg-well border border-rule px-4 py-3'>
-          <h2 className='font-display font-extrabold text-lg'>
-            Need a Chrome extension built?
-          </h2>
+          <h2 className='font-display font-extrabold text-lg'>Need something built?</h2>
           <p className='mt-1'>
-            I built this one: timers, site blocking, notifications and check-ins on
-            Manifest V3. I take freelance work on extensions and web apps.
+            I take freelance projects: websites, custom software, mobile apps and
+            Chrome extensions like this one.
           </p>
           <p className='mt-2'>
-            <a href={MAKER.github} target='_blank' rel='noreferrer' className={linkClass}>
-              Get in touch on GitHub
+            <a href={`mailto:${MAKER.email}`} className={`${linkClass} [overflow-wrap:anywhere]`}>
+              {MAKER.email}
+            </a>
+          </p>
+          <p className='mt-1'>
+            <a href={MAKER.site} target='_blank' rel='noreferrer' className={linkClass}>
+              See my work
             </a>
           </p>
         </div>
