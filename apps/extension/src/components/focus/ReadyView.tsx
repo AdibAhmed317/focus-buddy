@@ -6,8 +6,6 @@ interface ReadyViewProps {
   summary: { interval: string; details: string };
   presets: FocusPreset[];
   starting: boolean;
-  task: string;
-  onTaskChange: (task: string) => void;
   onStart: () => void;
   onStartPreset: (preset: FocusPreset) => void;
   onChange: () => void;
@@ -19,8 +17,6 @@ export function ReadyView({
   summary,
   presets,
   starting,
-  task,
-  onTaskChange,
   onStart,
   onStartPreset,
   onChange,
@@ -46,20 +42,6 @@ export function ReadyView({
       </section>
 
       <div className='px-4 pb-5'>
-        <label htmlFor='task-input' className='block text-sm font-semibold text-muted-foreground mb-1'>
-          What are you working on?
-        </label>
-        <input
-          id='task-input'
-          type='text'
-          maxLength={80}
-          value={task}
-          onChange={(e) => onTaskChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !starting) onStart();
-          }}
-          className='w-full h-11 px-3 mb-3 bg-well border-bar border-foreground rounded-lg text-base'
-        />
         <button
           type='button'
           onClick={onStart}

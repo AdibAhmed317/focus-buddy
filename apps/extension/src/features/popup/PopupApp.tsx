@@ -7,7 +7,6 @@ import { AppBar } from '../../components/AppBar';
 import { ProProvider } from '../../contexts/ProContext';
 import RandomFocusSound from '../../components/RandomFocusSound';
 import Analytics from '../../pages/Analytics';
-import Blocking from '../../pages/Blocking';
 import Presets from '../../pages/Presets';
 
 const queryClient = new QueryClient();
@@ -19,7 +18,6 @@ const PopupNav = () => (
       <Routes>
         <Route path='/' element={<RandomFocusSound />} />
         <Route path='/analytics' element={<Analytics />} />
-        <Route path='/blocking' element={<Blocking />} />
         <Route path='/presets' element={<Presets />} />
       </Routes>
     </main>

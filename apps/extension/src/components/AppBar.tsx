@@ -2,7 +2,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 const LINKS = [
   { path: '/presets', label: 'Presets' },
-  { path: '/blocking', label: 'Sites' },
   { path: '/analytics', label: 'Stats' },
 ] as const;
 

@@ -59,9 +59,7 @@ const RandomFocusSound = ({
   const [enforcementLevel, setEnforcementLevel] = useState<EnforcementLevel>(0);
   const [emergencyLockEnabled, setEmergencyLockEnabled] = useState(false);
   const [emergencyLockDuration, setEmergencyLockDuration] = useState(5);
-  const [task, setTask] = useState('');
   const [checkInsEnabled, setCheckInsEnabled] = useState(true);
-  const [speakTask, setSpeakTask] = useState(true);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isRunningRef = useRef(false);
@@ -117,14 +115,10 @@ const RandomFocusSound = ({
             'enforcementLevel',
             'emergencyLockEnabled',
             'emergencyLockDuration',
-            'currentTask',
             'checkInsEnabled',
-            'speakTask',
           ],
           (result: any) => {
-            if (typeof result.currentTask === 'string') setTask(result.currentTask);
             if (result.checkInsEnabled !== undefined) setCheckInsEnabled(result.checkInsEnabled);
-            if (result.speakTask !== undefined) setSpeakTask(result.speakTask);
             if (result.minMinutes) setMinMinutes(result.minMinutes);
             if (result.maxMinutes) setMaxMinutes(result.maxMinutes);
             if (result.selectedSound) setSelectedSound(result.selectedSound);
@@ -159,7 +153,6 @@ const RandomFocusSound = ({
         emergencyLockEnabled,
         emergencyLockDuration,
         checkInsEnabled,
-        speakTask,
       });
     } catch (error) {
       console.error('Error saving settings:', error);
@@ -174,7 +167,6 @@ const RandomFocusSound = ({
     emergencyLockEnabled,
     emergencyLockDuration,
     checkInsEnabled,
-    speakTask,
   ]);
 
   // Poll background state to sync timer when switching pages
@@ -275,9 +267,8 @@ const RandomFocusSound = ({
       customSounds,
       sessionMode,
       deepFocusConfig,
-      task,
+      task: '', // no task field; clears any task saved by an earlier version
       checkInsEnabled,
-      speakTask,
     };
 
     // In popup: open dedicated small window and let that instance own the timers
@@ -448,7 +439,7 @@ const RandomFocusSound = ({
     if (starting) return;
     setStarting(true);
     try {
-      await startPreset(preset, { task, checkInsEnabled, speakTask });
+      await startPreset(preset, { task: '', checkInsEnabled });
       isRunningRef.current = true;
       setIsRunning(true);
     } catch (error) {
@@ -517,8 +508,7 @@ const RandomFocusSound = ({
         setEmergencyLockDuration={setEmergencyLockDuration}
         checkInsEnabled={checkInsEnabled}
         setCheckInsEnabled={setCheckInsEnabled}
-        speakTask={speakTask}
-        setSpeakTask={setSpeakTask}
+        onSitesChange={setBlockedSites}
         onDone={() => setShowSetup(false)}
       />
     );
@@ -534,8 +524,6 @@ const RandomFocusSound = ({
         })}
         presets={presets}
         starting={starting}
-        task={task}
-        onTaskChange={setTask}
         onStart={handleStart}
         onStartPreset={handleStartPreset}
         onChange={() => setShowSetup(true)}

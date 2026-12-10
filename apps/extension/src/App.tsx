@@ -7,7 +7,6 @@ import { AppBar } from './components/AppBar';
 import { ProProvider } from './contexts/ProContext';
 import Index from './pages/Index';
 import Analytics from './pages/Analytics';
-import Blocking from './pages/Blocking';
 import Presets from './pages/Presets';
 import Upgrade from './pages/Upgrade';
 import NotFound from './pages/NotFound';
@@ -37,7 +36,6 @@ const App = () => (
             <Route element={<Shell />}>
               <Route path='/' element={<Index />} />
               <Route path='/index.html' element={<Index />} />
-              <Route path='/blocking' element={<Blocking />} />
               <Route path='/analytics' element={<Analytics />} />
               <Route path='/presets' element={<Presets />} />
               <Route path='/upgrade' element={<Upgrade />} />
