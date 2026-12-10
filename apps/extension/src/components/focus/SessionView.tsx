@@ -8,6 +8,7 @@ interface SessionViewProps {
   mode: SessionMode;
   blocking: string;
   lock: string | null;
+  task: string;
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
@@ -23,6 +24,7 @@ export function SessionView({
   mode,
   blocking,
   lock,
+  task,
   onPause,
   onResume,
   onStop,
@@ -49,6 +51,9 @@ export function SessionView({
             ? `${modeName} session, paused`
             : `${modeName} session, next sound in`}
         </p>
+        {task.trim() && (
+          <p className='mt-1 font-semibold [overflow-wrap:anywhere]'>{task.trim()}</p>
+        )}
         <p
           role='timer'
           className='mt-1 font-display font-extrabold text-[5.5rem] leading-none tabular-nums'

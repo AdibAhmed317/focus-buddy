@@ -25,7 +25,13 @@ export async function loadPresets(): Promise<FocusPreset[]> {
 }
 
 // Starts a session from a preset. Callers handle errors (e.g. show a message).
-export async function startPreset(preset: FocusPreset): Promise<void> {
+export interface CheckInOptions {
+  task?: string;
+  checkInsEnabled?: boolean;
+  speakTask?: boolean;
+}
+
+export async function startPreset(preset: FocusPreset, checkIns: CheckInOptions = {}): Promise<void> {
   // Update blocklist if preset has blocked sites
   const blockedSites = preset.blockedSites || [];
   if (blockedSites.length > 0) {
@@ -45,5 +51,6 @@ export async function startPreset(preset: FocusPreset): Promise<void> {
     selectedSound: preset.sound,
     sessionMode: mode,
     deepFocusConfig: preset.deepFocusConfig,
+    ...checkIns,
   });
 }

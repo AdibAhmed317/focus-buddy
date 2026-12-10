@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ProFeatureLock } from '@/components/ProFeatureLock';
 import { usePro } from '@/contexts/ProContext';
 import type { FocusSession, SessionStats } from '@/lib/sessionManager';
+import { sessionCheckInLabel } from '@/lib/checkIns';
 
 export default function Analytics() {
   const navigate = useNavigate();
@@ -143,6 +144,11 @@ export default function Analytics() {
                   formatDuration(stats.longestSession),
                   'Longest session',
                 )}
+                {figure(
+                  stats.onTaskRate == null ? 'None yet' : `${stats.onTaskRate}%`,
+                  'On task',
+                )}
+                {figure(stats.missedCheckIns || 0, 'Missed check-ins')}
               </div>
             </section>
 
@@ -193,11 +199,15 @@ export default function Analytics() {
                         <p className='font-semibold'>
                           {formatDate(session.startTime)}
                         </p>
+                        {session.task && (
+                          <p className='[overflow-wrap:anywhere]'>{session.task}</p>
+                        )}
                         <p className='text-sm text-muted-foreground'>
                           <span className='capitalize'>{session.status}</span>
                           {', '}
                           {session.soundsPlayed} reminder
                           {session.soundsPlayed !== 1 ? 's' : ''}
+                          {sessionCheckInLabel(session) && `, ${sessionCheckInLabel(session)}`}
                         </p>
                       </div>
                       {session.mode === 'DEEP_FOCUS' && (

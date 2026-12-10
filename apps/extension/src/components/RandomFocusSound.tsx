@@ -59,6 +59,9 @@ const RandomFocusSound = ({
   const [enforcementLevel, setEnforcementLevel] = useState<EnforcementLevel>(0);
   const [emergencyLockEnabled, setEmergencyLockEnabled] = useState(false);
   const [emergencyLockDuration, setEmergencyLockDuration] = useState(5);
+  const [task, setTask] = useState('');
+  const [checkInsEnabled, setCheckInsEnabled] = useState(true);
+  const [speakTask, setSpeakTask] = useState(true);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isRunningRef = useRef(false);
@@ -77,7 +80,8 @@ const RandomFocusSound = ({
     mode: SessionMode;
     maxMinutes: number;
     lockEndTime: number | null;
-  }>({ mode: 'FOCUS', maxMinutes: 10, lockEndTime: null });
+    task: string;
+  }>({ mode: 'FOCUS', maxMinutes: 10, lockEndTime: null, task: '' });
 
   useEffect(() => {
     loadPresets()
@@ -113,8 +117,14 @@ const RandomFocusSound = ({
             'enforcementLevel',
             'emergencyLockEnabled',
             'emergencyLockDuration',
+            'currentTask',
+            'checkInsEnabled',
+            'speakTask',
           ],
           (result: any) => {
+            if (typeof result.currentTask === 'string') setTask(result.currentTask);
+            if (result.checkInsEnabled !== undefined) setCheckInsEnabled(result.checkInsEnabled);
+            if (result.speakTask !== undefined) setSpeakTask(result.speakTask);
             if (result.minMinutes) setMinMinutes(result.minMinutes);
             if (result.maxMinutes) setMaxMinutes(result.maxMinutes);
             if (result.selectedSound) setSelectedSound(result.selectedSound);
@@ -148,6 +158,8 @@ const RandomFocusSound = ({
         enforcementLevel,
         emergencyLockEnabled,
         emergencyLockDuration,
+        checkInsEnabled,
+        speakTask,
       });
     } catch (error) {
       console.error('Error saving settings:', error);
@@ -161,6 +173,8 @@ const RandomFocusSound = ({
     enforcementLevel,
     emergencyLockEnabled,
     emergencyLockDuration,
+    checkInsEnabled,
+    speakTask,
   ]);
 
   // Poll background state to sync timer when switching pages
@@ -191,6 +205,7 @@ const RandomFocusSound = ({
             lockEndTime: response.emergencyLockActive
               ? (response.emergencyLockEndTime ?? null)
               : null,
+            task: response.currentTask || '',
           });
         }
       } catch (error) {
@@ -299,6 +314,9 @@ const RandomFocusSound = ({
           customSounds,
           sessionMode,
           deepFocusConfig,
+          task,
+          checkInsEnabled,
+          speakTask,
         });
       } catch (error) {
         console.error('Error opening focus window or starting timer:', error);
@@ -434,7 +452,7 @@ const RandomFocusSound = ({
     if (starting) return;
     setStarting(true);
     try {
-      await startPreset(preset);
+      await startPreset(preset, { task, checkInsEnabled, speakTask });
       isRunningRef.current = true;
       setIsRunning(true);
     } catch (error) {
@@ -473,6 +491,7 @@ const RandomFocusSound = ({
         mode={session.mode}
         blocking={describeBlocking(blockedSites)}
         lock={lockLabel(session.lockEndTime, Date.now())}
+        task={session.task}
         onPause={handlePause}
         onResume={handleResume}
         onStop={handleStop}
@@ -500,6 +519,10 @@ const RandomFocusSound = ({
         setEmergencyLockEnabled={setEmergencyLockEnabled}
         emergencyLockDuration={emergencyLockDuration}
         setEmergencyLockDuration={setEmergencyLockDuration}
+        checkInsEnabled={checkInsEnabled}
+        setCheckInsEnabled={setCheckInsEnabled}
+        speakTask={speakTask}
+        setSpeakTask={setSpeakTask}
         onDone={() => setShowSetup(false)}
       />
     );
@@ -515,6 +538,8 @@ const RandomFocusSound = ({
         })}
         presets={presets}
         starting={starting}
+        task={task}
+        onTaskChange={setTask}
         onStart={handleStart}
         onStartPreset={handleStartPreset}
         onChange={() => setShowSetup(true)}

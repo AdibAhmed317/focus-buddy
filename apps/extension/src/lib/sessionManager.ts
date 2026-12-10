@@ -1,3 +1,4 @@
+import { checkInSummary } from './checkIns';
 import { SessionMode, DeepFocusConfig } from './deepFocusTypes';
 
 // Types for focus session tracking
@@ -39,6 +40,10 @@ export interface SessionStats {
   distractionAttempts?: number; // Total blocked attempts across all sessions
   focusIntegrityScore?: number; // 0-100 score based on completion rate
   deepFocusSessions?: number; // Count of sessions run in Deep Focus mode
+
+  // Task check-ins
+  onTaskRate?: number | null; // 0-100 over answered check-ins, null when none
+  missedCheckIns?: number;
 }
 
 // Session manager for background script
@@ -242,6 +247,7 @@ export class SessionManager {
         ? Math.round((completedSessions / totalSessions) * 100)
         : 0;
 
+    const checkIns = checkInSummary(sessions);
     return {
       totalSessions,
       totalFocusTime,
@@ -252,6 +258,8 @@ export class SessionManager {
       distractionAttempts: totalDistractionAttempts,
       focusIntegrityScore,
       deepFocusSessions: deepFocusSessionCount,
+      onTaskRate: checkIns.onTaskRate,
+      missedCheckIns: checkIns.missed,
     };
   }
 

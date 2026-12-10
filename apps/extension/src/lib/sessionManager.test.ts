@@ -45,6 +45,15 @@ describe('SessionManager', () => {
     ]);
   });
 
+  it('reports the on-task rate and missed check-ins in stats', async () => {
+    const m = new SessionManager();
+    const s = await m.startSession('FOCUS');
+    for (const a of ['on', 'on', 'on', 'drifted', 'missed'] as const) await m.recordCheckIn(s.id, a);
+    await m.endSession('completed');
+    const stats = await m.getStats();
+    expect([stats.onTaskRate, stats.missedCheckIns]).toEqual([75, 1]);
+  });
+
   it('ignores check-ins after the session ended', async () => {
     const m = new SessionManager();
     const s = await m.startSession('FOCUS');

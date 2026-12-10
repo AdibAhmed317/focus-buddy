@@ -45,6 +45,17 @@ describe('startPreset', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ type: 'START_TIMER', sessionMode: 'FOCUS' });
   });
+
+  it('passes the task and check-in settings to the session', async () => {
+    const sent = stubChrome();
+    await startPreset(base, { task: 'write the report', checkInsEnabled: false, speakTask: true });
+    expect(sent[0]).toMatchObject({
+      type: 'START_TIMER',
+      task: 'write the report',
+      checkInsEnabled: false,
+      speakTask: true,
+    });
+  });
 });
 
 describe('loadPresets', () => {

@@ -24,6 +24,10 @@ interface SetupPanelProps {
   setEmergencyLockEnabled: (on: boolean) => void;
   emergencyLockDuration: number;
   setEmergencyLockDuration: (n: number) => void;
+  checkInsEnabled: boolean;
+  setCheckInsEnabled: (on: boolean) => void;
+  speakTask: boolean;
+  setSpeakTask: (on: boolean) => void;
   onDone: () => void;
 }
 
@@ -220,6 +224,30 @@ export function SetupPanel(p: SetupPanelProps) {
           </div>
         </>
       )}
+
+      <div className={`${row} flex flex-col gap-3`}>
+        <label className='flex items-center gap-3 cursor-pointer'>
+          <input
+            type='checkbox'
+            checked={p.checkInsEnabled}
+            onChange={(e) => p.setCheckInsEnabled(e.target.checked)}
+            className='w-5 h-5 accent-[var(--color-ink)]'
+          />
+          <span className='font-semibold'>Ask if I’m on task</span>
+        </label>
+        <label
+          className={`flex items-center gap-3 ${p.checkInsEnabled ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}
+        >
+          <input
+            type='checkbox'
+            checked={p.speakTask}
+            disabled={!p.checkInsEnabled}
+            onChange={(e) => p.setSpeakTask(e.target.checked)}
+            className='w-5 h-5 accent-[var(--color-ink)]'
+          />
+          <span className='font-semibold'>Read my task aloud</span>
+        </label>
+      </div>
 
       <div className='px-4 py-4'>
         <button
