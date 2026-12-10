@@ -1,5 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
-import { Play, Square, Upload, Clock, Music, Pause, Lock } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ReadyView } from './focus/ReadyView';
+import { SessionView } from './focus/SessionView';
+import { SetupPanel } from './focus/SetupPanel';
+import { describeBlocking, describeSetup, lockLabel } from '@/lib/sessionView';
+import { loadPresets, startPreset, type FocusPreset } from '@/lib/presets';
 import {
   SessionMode,
   DeepFocusConfig,
@@ -58,6 +63,39 @@ const RandomFocusSound = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isRunningRef = useRef(false);
   const timeUntilNextSoundRef = useRef(0);
+
+  const navigate = useNavigate();
+  const [showSetup, setShowSetup] = useState(false);
+  const [presets, setPresets] = useState<FocusPreset[]>([]);
+  const [blockedSites, setBlockedSites] = useState<{ url: string }[]>([]);
+  // Until the first GET_STATE reply we don't know which screen to show.
+  const [stateLoaded, setStateLoaded] = useState(false);
+  // The running session as the background sees it (a preset may differ from the saved setup).
+  const [session, setSession] = useState<{
+    mode: SessionMode;
+    maxMinutes: number;
+    lockEndTime: number | null;
+  }>({ mode: 'FOCUS', maxMinutes: 10, lockEndTime: null });
+
+  useEffect(() => {
+    loadPresets()
+      .then(setPresets)
+      .catch((error) => console.error('Error loading presets:', error));
+  }, []);
+
+  // Re-read the blocklist when a session starts or stops (a preset can replace it).
+  useEffect(() => {
+    try {
+      chrome.storage.local.get(
+        ['blockedSites'],
+        (result: { blockedSites?: { url: string }[] }) => {
+          setBlockedSites(result?.blockedSites || []);
+        },
+      );
+    } catch (error) {
+      console.error('Error loading blocked sites:', error);
+    }
+  }, [isRunning]);
 
   // Load and persist settings
   useEffect(() => {
@@ -145,9 +183,18 @@ const RandomFocusSound = ({
           const timeRemaining = response.timeUntilNextSound || 0;
           timeUntilNextSoundRef.current = timeRemaining;
           setTimeUntilNextSound(timeRemaining);
+          setSession({
+            mode: response.sessionMode || 'FOCUS',
+            maxMinutes: response.maxMinutes || 10,
+            lockEndTime: response.emergencyLockActive
+              ? (response.emergencyLockEndTime ?? null)
+              : null,
+          });
         }
       } catch (error) {
         // Ignore messaging errors during polling
+      } finally {
+        setStateLoaded(true);
       }
     };
 
@@ -377,323 +424,101 @@ const RandomFocusSound = ({
     }
   };
 
-  const formatTime = (ms: number) => {
-    const seconds = Math.ceil(ms / 1000);
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  const handleStartPreset = async (preset: FocusPreset) => {
+    try {
+      await startPreset(preset);
+      isRunningRef.current = true;
+      setIsRunning(true);
+    } catch (error) {
+      console.error('Error starting preset:', error);
+      alert('Failed to start session. Please try again.');
+    }
   };
 
+  const handlePreviewSound = async () => {
+    try {
+      // Send to background to ensure offscreen doc exists
+      await chrome.runtime.sendMessage({
+        type: 'PREVIEW_SOUND',
+        payload: { selectedSound, customSounds },
+      });
+    } catch (e) {
+      console.error('Preview sound failed:', e);
+    }
+  };
+
+  const soundName =
+    [...builtInSounds, ...customSounds].find((s) => s.id === selectedSound)
+      ?.name ?? null;
+
+  let screen;
+  if (!stateLoaded) {
+    screen = <div className='h-[340px]' aria-busy='true' />;
+  } else if (isRunning) {
+    screen = (
+      <SessionView
+        countdownMs={timeUntilNextSound}
+        maxMinutes={session.maxMinutes}
+        isPaused={isPaused}
+        mode={session.mode}
+        blocking={describeBlocking(blockedSites)}
+        lock={lockLabel(session.lockEndTime, Date.now())}
+        onPause={handlePause}
+        onResume={handleResume}
+        onStop={handleStop}
+      />
+    );
+  } else if (showSetup) {
+    screen = (
+      <SetupPanel
+        minMinutes={minMinutes}
+        maxMinutes={maxMinutes}
+        setMinMinutes={setMinMinutes}
+        setMaxMinutes={setMaxMinutes}
+        selectedSound={selectedSound}
+        setSelectedSound={setSelectedSound}
+        builtInSounds={builtInSounds}
+        customSounds={customSounds}
+        onPreviewSound={handlePreviewSound}
+        fileInputRef={fileInputRef}
+        onFileUpload={handleFileUpload}
+        sessionMode={sessionMode}
+        setSessionMode={setSessionMode}
+        enforcementLevel={enforcementLevel}
+        setEnforcementLevel={setEnforcementLevel}
+        emergencyLockEnabled={emergencyLockEnabled}
+        setEmergencyLockEnabled={setEmergencyLockEnabled}
+        emergencyLockDuration={emergencyLockDuration}
+        setEmergencyLockDuration={setEmergencyLockDuration}
+        onDone={() => setShowSetup(false)}
+      />
+    );
+  } else {
+    screen = (
+      <ReadyView
+        summary={describeSetup({
+          minMinutes,
+          maxMinutes,
+          soundName,
+          mode: sessionMode,
+          siteCount: blockedSites.length,
+        })}
+        presets={presets}
+        onStart={handleStart}
+        onStartPreset={handleStartPreset}
+        onChange={() => setShowSetup(true)}
+        onSavePreset={() => navigate('/presets')}
+        onAllPresets={() => navigate('/presets')}
+      />
+    );
+  }
+
   return (
-    <div className='w-full bg-background p-3'>
-      {/* Note: Header is now in PopupApp */}
-
-      {/* Time Interval Section */}
-      <div className='bg-card rounded-lg p-2 border border-border mb-3'>
-        <div className='flex items-center gap-2 mb-2'>
-          <Clock className='w-3 h-3 text-muted-foreground' />
-          <span className='text-xs font-medium text-foreground'>
-            Interval Range
-          </span>
-        </div>
-
-        <div className='flex items-center gap-2'>
-          <div className='flex-1'>
-            <label
-              htmlFor='min-input'
-              className='block text-xs text-muted-foreground mb-1'
-            >
-              Min
-            </label>
-            <input
-              id='min-input'
-              type='number'
-              min={1}
-              max={60}
-              value={minMinutes}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val === '') {
-                  setMinMinutes(1);
-                } else {
-                  const num = parseInt(val, 10);
-                  if (!isNaN(num)) {
-                    setMinMinutes(Math.max(1, Math.min(60, num)));
-                  }
-                }
-              }}
-              disabled={isRunning}
-              className='w-full h-8 px-2 rounded text-xs bg-secondary border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all disabled:opacity-50 disabled:cursor-not-allowed'
-              aria-label='Minimum interval in minutes'
-            />
-          </div>
-
-          <span className='text-muted-foreground flex-shrink-0 mt-4'>—</span>
-
-          <div className='flex-1'>
-            <label
-              htmlFor='max-input'
-              className='block text-xs text-muted-foreground mb-1'
-            >
-              Max
-            </label>
-            <input
-              id='max-input'
-              type='number'
-              min={1}
-              max={60}
-              value={maxMinutes}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val === '') {
-                  setMaxMinutes(10);
-                } else {
-                  const num = parseInt(val, 10);
-                  if (!isNaN(num)) {
-                    setMaxMinutes(Math.max(1, Math.min(60, num)));
-                  }
-                }
-              }}
-              disabled={isRunning}
-              className='w-full h-10 px-3 rounded-lg bg-secondary border border-border text-foreground text-sm font-medium focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all disabled:opacity-50 disabled:cursor-not-allowed'
-              aria-label='Maximum interval in minutes'
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Deep Focus Mode Section */}
-      <div className='bg-card rounded-lg p-2 border border-border mb-3'>
-        <div className='flex items-center gap-2 mb-2'>
-          <Lock className='w-3 h-3 text-muted-foreground' />
-          <span className='text-xs font-medium text-foreground'>
-            Focus Mode
-          </span>
-        </div>
-
-        <div className='flex gap-2 mb-3'>
-          <button
-            onClick={() => setSessionMode('FOCUS')}
-            disabled={isRunning}
-            className={`flex-1 h-8 px-3 rounded-lg text-xs font-medium transition-all ${
-              sessionMode === 'FOCUS'
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-secondary text-muted-foreground hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed'
-            }`}
-          >
-            Standard
-          </button>
-          <button
-            onClick={() => setSessionMode('DEEP_FOCUS')}
-            disabled={isRunning}
-            className={`flex-1 h-8 px-3 rounded-lg text-xs font-medium transition-all ${
-              sessionMode === 'DEEP_FOCUS'
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-secondary text-muted-foreground hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed'
-            }`}
-          >
-            Deep Focus
-          </button>
-        </div>
-
-        {sessionMode === 'DEEP_FOCUS' && (
-          <div className='space-y-3 pt-2 border-t border-border'>
-            {/* Enforcement Level */}
-            <div>
-              <label className='text-xs font-medium text-foreground block mb-2'>
-                Enforcement Level
-              </label>
-              <select
-                value={enforcementLevel}
-                onChange={(e) =>
-                  setEnforcementLevel(
-                    parseInt(e.target.value) as EnforcementLevel,
-                  )
-                }
-                disabled={isRunning}
-                className='w-full h-8 px-2 rounded-lg bg-secondary border border-border text-foreground text-xs font-medium appearance-none focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed'
-              >
-                <option value={0}>Blocking Only</option>
-                <option value={1}>Basic (Tab Switching)</option>
-                <option value={2}>Advanced (+ Idle)</option>
-                <option value={3}>Strict (All Triggers)</option>
-              </select>
-            </div>
-
-            {/* Emergency Lock */}
-            <div className='flex items-center gap-2'>
-              <input
-                type='checkbox'
-                id='emergency-lock'
-                checked={emergencyLockEnabled}
-                onChange={(e) => setEmergencyLockEnabled(e.target.checked)}
-                disabled={isRunning}
-                className='w-4 h-4 rounded border-border bg-secondary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
-              />
-              <label
-                htmlFor='emergency-lock'
-                className='text-xs font-medium text-foreground cursor-pointer flex-1'
-              >
-                Emergency Lock (Pro)
-              </label>
-            </div>
-
-            {emergencyLockEnabled && (
-              <div>
-                <label className='text-xs font-medium text-foreground block mb-1'>
-                  Duration: {emergencyLockDuration} min
-                </label>
-                <input
-                  type='range'
-                  min='1'
-                  max='60'
-                  value={emergencyLockDuration}
-                  onChange={(e) =>
-                    setEmergencyLockDuration(parseInt(e.target.value))
-                  }
-                  disabled={isRunning}
-                  className='w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
-                />
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Sound Selection Section */}
-      <div className='bg-card rounded-lg p-2 border border-border mb-3'>
-        <div className='flex items-center gap-2 mb-2'>
-          <Music className='w-3 h-3 text-muted-foreground' />
-          <span className='text-xs font-medium text-foreground'>
-            Alert Sound
-          </span>
-        </div>
-
-        <div className='flex gap-1 items-end'>
-          <div className='flex-1 relative'>
-            <select
-              value={selectedSound}
-              onChange={(e) => setSelectedSound(e.target.value)}
-              disabled={isRunning}
-              className='w-full h-10 px-3 pr-8 rounded-lg bg-secondary border border-border text-foreground text-sm font-medium appearance-none focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer'
-              aria-label='Select alert sound'
-            >
-              <optgroup label='Built-in Sounds'>
-                {builtInSounds.map((sound) => (
-                  <option key={sound.id} value={sound.id}>
-                    {sound.name}
-                  </option>
-                ))}
-              </optgroup>
-              {customSounds.length > 0 && (
-                <optgroup label='Your Sounds'>
-                  {customSounds.map((sound) => (
-                    <option key={sound.id} value={sound.id}>
-                      {sound.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-            <div className='absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none'>
-              <svg
-                className='w-4 h-4 text-muted-foreground'
-                fill='none'
-                stroke='currentColor'
-                viewBox='0 0 24 24'
-              >
-                <path
-                  strokeLinecap='round'
-                  strokeLinejoin='round'
-                  strokeWidth={2}
-                  d='M19 9l-7 7-7-7'
-                />
-              </svg>
-            </div>
-          </div>
-
-          <button
-            onClick={async () => {
-              try {
-                // Send to background to ensure offscreen doc exists
-                await chrome.runtime.sendMessage({
-                  type: 'PREVIEW_SOUND',
-                  payload: {
-                    selectedSound,
-                    customSounds,
-                  },
-                });
-              } catch (e) {
-                console.error('Preview sound failed:', e);
-              }
-            }}
-            className='h-10 px-3 rounded-lg bg-secondary border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all flex items-center gap-1.5 shrink-0'
-            aria-label='Preview selected sound'
-            title='Preview sound'
-          >
-            <Play className='w-4 h-4' />
-          </button>
-
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isRunning}
-            className='h-10 px-3 rounded-lg bg-secondary border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0'
-            aria-label='Upload custom sound'
-            title='Upload .mp3 or .wav file'
-          >
-            <Upload className='w-4 h-4' />
-          </button>
-
-          <input
-            ref={fileInputRef}
-            type='file'
-            accept='.mp3,.wav,audio/mpeg,audio/wav'
-            onChange={handleFileUpload}
-            className='hidden'
-            aria-hidden='true'
-          />
-        </div>
-      </div>
-
-      {/* Control Buttons */}
-      <div className='grid grid-cols-3 gap-3'>
-        <button
-          onClick={handleStart}
-          disabled={isRunning}
-          className='flex-1 h-12 rounded-xl bg-success text-success-foreground font-semibold text-sm shadow-button hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 flex items-center justify-center gap-2'
-          aria-label='Start random focus sounds'
-        >
-          <Play className='w-4 h-4' fill='currentColor' />
-          Start
-        </button>
-
-        <button
-          onClick={isPaused ? handleResume : handlePause}
-          disabled={!isRunning}
-          className='flex-1 h-12 rounded-xl bg-secondary text-foreground font-semibold text-sm shadow-button hover:bg-accent active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 flex items-center justify-center gap-2'
-          aria-label={isPaused ? 'Resume focus session' : 'Pause focus session'}
-        >
-          {isPaused ? (
-            <Play className='w-4 h-4' fill='currentColor' />
-          ) : (
-            <Pause className='w-4 h-4' />
-          )}
-          {isPaused ? 'Resume' : 'Pause'}
-        </button>
-
-        <button
-          onClick={handleStop}
-          disabled={!isRunning}
-          className='flex-1 h-12 rounded-xl bg-destructive text-destructive-foreground font-semibold text-sm shadow-button hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 flex items-center justify-center gap-2'
-          aria-label='Stop random focus sounds'
-        >
-          <Square className='w-4 h-4' fill='currentColor' />
-          Stop
-        </button>
-      </div>
+    <div className='w-full'>
+      {screen}
 
       {showOpenInTabButton && (
-        <div className='mt-3 flex justify-center'>
+        <div className='px-4 pb-4'>
           <button
             type='button'
             onClick={() => {
@@ -711,55 +536,10 @@ const RandomFocusSound = ({
                 console.error('Error opening focus tab:', error);
               }
             }}
-            className='mt-2 text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline'
+            className='text-sm font-semibold underline decoration-2 underline-offset-4'
           >
             Open dedicated focus tab
           </button>
-        </div>
-      )}
-
-      {/* Status Indicator */}
-      {isRunning && (
-        <div className='mt-4'>
-          <div className='bg-card rounded-xl p-4 shadow-soft mb-3'>
-            <div className='flex items-center justify-between mb-2'>
-              <span className='text-xs text-muted-foreground font-medium'>
-                {isPaused ? 'Paused' : 'Next Sound In'}
-              </span>
-              <div className='text-2xl font-bold text-primary font-mono'>
-                {formatTime(timeUntilNextSound)}
-              </div>
-            </div>
-            <div className='h-1.5 bg-secondary rounded-full overflow-hidden'>
-              <div
-                className='h-full bg-gradient-to-r from-primary to-primary/60 transition-all duration-1000'
-                style={{
-                  width: `${Math.max(
-                    0,
-                    Math.min(
-                      100,
-                      isPaused
-                        ? 0
-                        : (1 - timeUntilNextSound / (maxMinutes * 60 * 1000)) *
-                            100,
-                    ),
-                  )}%`,
-                }}
-              />
-            </div>
-          </div>
-          <div className='flex items-center justify-center gap-2 text-xs text-muted-foreground'>
-            {isPaused ? (
-              <span className='inline-flex h-2 w-2 rounded-full bg-muted-foreground/60' />
-            ) : (
-              <span className='relative flex h-2 w-2'>
-                <span className='animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75'></span>
-                <span className='relative inline-flex rounded-full h-2 w-2 bg-success'></span>
-              </span>
-            )}
-            {isPaused ? 'Paused' : 'Active'} • Interval: {minMinutes}–
-            {maxMinutes} min
-          </div>
         </div>
       )}
     </div>
