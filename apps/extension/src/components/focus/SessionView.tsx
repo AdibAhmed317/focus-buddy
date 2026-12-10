@@ -14,7 +14,7 @@ interface SessionViewProps {
 }
 
 const cellButton =
-  'h-14 text-base font-semibold uppercase hover:bg-accent disabled:opacity-50 disabled:hover:bg-transparent disabled:cursor-not-allowed';
+  'h-14 rounded-full border-bar border-foreground text-base font-semibold hover:bg-accent disabled:opacity-50 disabled:hover:bg-transparent disabled:cursor-not-allowed';
 
 export function SessionView({
   countdownMs,
@@ -41,7 +41,7 @@ export function SessionView({
 
   return (
     <div>
-      <div className={`h-2 ${stripe}`} aria-hidden='true' />
+      <div className={`h-1.5 ${stripe}`} aria-hidden='true' />
 
       <section className='px-4 pt-5 pb-5'>
         <p className='text-sm font-semibold text-muted-foreground'>
@@ -51,37 +51,37 @@ export function SessionView({
         </p>
         <p
           role='timer'
-          className='mt-1 font-display text-[5.5rem] leading-none tabular-nums'
+          className='mt-1 font-display font-extrabold text-[5.5rem] leading-none tabular-nums'
         >
           {formatCountdown(countdownMs)}
         </p>
-        <div className='mt-4 h-2 bg-well overflow-hidden' aria-hidden='true'>
+        <div className='mt-4 h-3 rounded-full bg-well border border-rule overflow-hidden' aria-hidden='true'>
           <div
-            className='h-full bg-foreground origin-left'
+            className='h-full bg-primary origin-left'
             style={{ transform: `scaleX(${progress})` }}
           />
         </div>
       </section>
 
-      <p className='border-t-bar border-foreground px-4 py-3 truncate'>
+      <p className='px-4 pb-3 truncate'>
         {blocking}
       </p>
 
       {lock && (
         <p
           id='session-lock'
-          className='bg-deep text-deep-foreground px-4 py-3 font-semibold'
+          className='mx-4 mb-3 rounded-xl bg-deep text-deep-foreground px-4 py-3 font-semibold'
         >
           {lock}
         </p>
       )}
 
-      <div className='grid grid-cols-2 border-t-bar border-foreground'>
+      <div className='grid grid-cols-2 gap-3 px-4 pb-4'>
         {isPaused ? (
           <button
             type='button'
             onClick={onResume}
-            className={`${cellButton} border-r-bar border-foreground`}
+            className={cellButton}
           >
             Resume
           </button>
@@ -91,7 +91,7 @@ export function SessionView({
             onClick={onPause}
             disabled={!!lock}
             aria-describedby={lock ? 'session-lock' : undefined}
-            className={`${cellButton} border-r-bar border-foreground`}
+            className={cellButton}
           >
             Pause
           </button>

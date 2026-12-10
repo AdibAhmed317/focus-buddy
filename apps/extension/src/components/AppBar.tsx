@@ -14,16 +14,17 @@ export function AppBar() {
   const { pathname } = useLocation();
 
   return (
-    <header className='border-b-bar border-foreground'>
+    <header className='border-b border-rule'>
       <nav
         aria-label='Main'
-        className='flex items-center justify-between gap-4 px-4 h-12'
+        className='flex items-center justify-between gap-4 px-4 h-14'
       >
         <button
           type='button'
           onClick={() => navigate('/')}
-          className='font-display text-lg uppercase leading-none tracking-[-0.005em]'
+          className='flex items-center gap-2 font-display text-lg font-extrabold leading-none tracking-[-0.01em]'
         >
+          <img src='/buddy.png' alt='' className='h-8 w-auto' />
           Focus Buddy
         </button>
         <ul className='flex items-center gap-4'>

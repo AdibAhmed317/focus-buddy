@@ -17,7 +17,7 @@ const queryClient = new QueryClient();
 // Full-page app: the same app bar as the popup above every screen, at a capped width.
 const Shell = () => (
   <div className='min-h-screen bg-background'>
-    <div className='mx-auto w-full max-w-[480px] border-x-bar border-foreground min-h-screen'>
+    <div className='mx-auto w-full max-w-[480px] border-x border-rule min-h-screen'>
       <AppBar />
       <main>
         <Outlet />

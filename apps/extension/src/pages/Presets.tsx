@@ -185,16 +185,16 @@ export default function Presets() {
   const canAddMore = isPro || presets.length < freeLimit;
 
   const label = 'block text-sm font-semibold text-muted-foreground mb-1';
-  const field = 'w-full h-10 px-3 bg-well border-bar border-foreground';
+  const field = 'w-full h-10 px-3 bg-well border-bar border-foreground rounded-lg';
   const textButton =
     'h-10 px-2 text-sm font-semibold underline decoration-2 underline-offset-4';
   const segment = (selected: boolean, fill: string) =>
-    `h-10 text-sm font-semibold uppercase ${selected ? fill : 'hover:bg-accent'}`;
+    `h-10 text-sm font-semibold ${selected ? fill : 'hover:bg-accent'}`;
 
   return (
     <div>
       <header className='px-4 pt-5 pb-4'>
-        <h1 className='font-display uppercase text-[1.728rem] leading-[1.02]'>
+        <h1 className='font-display font-extrabold text-[1.728rem] leading-tight'>
           Focus presets
         </h1>
         <p className='mt-2'>
@@ -208,7 +208,7 @@ export default function Presets() {
         onUpgrade={handleUpgrade}
         isLocked={false}
       >
-        <div className='flex items-center justify-between gap-3 border-t-bar border-foreground px-4 py-3'>
+        <div className='flex items-center justify-between gap-3 border-t border-rule px-4 py-3'>
           <p className='text-sm text-muted-foreground tabular-nums'>
             {!isPro && `${presets.length} of ${freeLimit} presets used`}
           </p>
@@ -223,14 +223,14 @@ export default function Presets() {
               <button
                 type='button'
                 disabled={!canAddMore}
-                className='h-10 px-4 bg-foreground text-background text-sm font-semibold uppercase hover:bg-foreground/90 disabled:opacity-50'
+                className='h-10 px-4 bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 rounded-full'
               >
                 New preset
               </button>
             </DialogTrigger>
-            <DialogContent className='border-bar border-foreground max-h-[90vh] overflow-y-auto'>
+            <DialogContent className='rounded-2xl border-bar border-foreground max-h-[90vh] overflow-y-auto'>
               <DialogHeader>
-                <DialogTitle className='font-display uppercase text-[1.2rem]'>
+                <DialogTitle className='font-display font-extrabold text-[1.2rem]'>
                   {editingId ? 'Edit preset' : 'New preset'}
                 </DialogTitle>
                 <DialogDescription>
@@ -312,7 +312,7 @@ export default function Presets() {
 
                 <fieldset>
                   <legend className={label}>Mode</legend>
-                  <div className='grid grid-cols-2 border-bar border-foreground'>
+                  <div className='grid grid-cols-2 border-bar border-foreground rounded-full overflow-hidden'>
                     <button
                       type='button'
                       aria-pressed={presetMode === 'FOCUS'}
@@ -393,13 +393,13 @@ export default function Presets() {
                     <button
                       type='button'
                       onClick={addBlockedSiteToPreset}
-                      className='h-10 px-3 border-bar border-foreground text-sm font-semibold uppercase hover:bg-accent'
+                      className='h-10 px-3 border-bar border-foreground text-sm font-semibold hover:bg-accent rounded-full'
                     >
                       Add
                     </button>
                   </div>
                   {formData.blockedSites.length > 0 && (
-                    <ul className='mt-2 border-t border-foreground'>
+                    <ul className='mt-2 border-t border-rule'>
                       {formData.blockedSites.map((site) => (
                         <li
                           key={site.id}
@@ -429,14 +429,14 @@ export default function Presets() {
                     setIsDialogOpen(false);
                     resetForm();
                   }}
-                  className='h-10 px-4 border-bar border-foreground text-sm font-semibold uppercase hover:bg-accent'
+                  className='h-10 px-4 border-bar border-foreground text-sm font-semibold hover:bg-accent rounded-full'
                 >
                   Cancel
                 </button>
                 <button
                   type='button'
                   onClick={savePreset}
-                  className='h-10 px-4 bg-foreground text-background text-sm font-semibold uppercase hover:bg-foreground/90'
+                  className='h-10 px-4 bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 rounded-full'
                 >
                   {editingId ? 'Update' : 'Create'} preset
                 </button>
@@ -446,7 +446,7 @@ export default function Presets() {
         </div>
 
         {!canAddMore && (
-          <div className='mx-4 mb-3 border-bar border-foreground p-3'>
+          <div className='mx-4 mb-3 rounded-xl border-bar border-foreground p-3'>
             <p className='text-sm'>
               Free users can save up to {freeLimit} presets. Upgrade to Pro for
               unlimited presets.
@@ -466,7 +466,7 @@ export default function Presets() {
             No presets yet. Create your first one with New preset.
           </p>
         ) : (
-          <ul className='border-t border-foreground'>
+          <ul className='border-t border-rule'>
             {presets.map((preset) => (
               <li key={preset.id} className='border-b border-rule px-4 py-3'>
                 <div className='flex items-start gap-3'>
@@ -482,7 +482,7 @@ export default function Presets() {
                     </p>
                   </div>
                   {preset.mode === 'DEEP_FOCUS' && (
-                    <span className='bg-deep text-deep-foreground px-2 text-sm font-semibold'>
+                    <span className='rounded-full bg-deep text-deep-foreground px-2.5 text-sm font-semibold'>
                       Deep Focus
                     </span>
                   )}
@@ -491,7 +491,7 @@ export default function Presets() {
                   <button
                     type='button'
                     onClick={() => applyPreset(preset)}
-                    className='h-10 px-4 bg-foreground text-background text-sm font-semibold uppercase hover:bg-foreground/90'
+                    className='h-10 px-4 bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 rounded-full'
                   >
                     Start
                   </button>

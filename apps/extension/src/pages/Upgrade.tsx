@@ -47,14 +47,14 @@ export default function Upgrade() {
   };
 
   const primary =
-    'h-12 px-6 bg-foreground text-background font-semibold uppercase hover:bg-foreground/90';
+    'h-12 px-6 bg-primary text-primary-foreground font-semibold hover:bg-primary/90 rounded-full';
   const secondary =
-    'h-12 px-6 border-bar border-foreground font-semibold uppercase hover:bg-accent';
+    'h-12 px-6 border-bar border-foreground font-semibold hover:bg-accent rounded-full';
 
   if (isPro) {
     return (
       <div className='px-4 py-6'>
-        <h1 className='font-display uppercase text-[1.728rem] leading-[1.02]'>
+        <h1 className='font-display font-extrabold text-[1.728rem] leading-tight'>
           You’re a Pro
         </h1>
         <p className='mt-2'>
@@ -85,7 +85,7 @@ export default function Upgrade() {
     <div>
       <header className='px-4 pt-5 pb-4'>
         <ProBadge />
-        <h1 className='mt-3 font-display uppercase text-[1.728rem] leading-[1.02]'>
+        <h1 className='mt-3 font-display font-extrabold text-[1.728rem] leading-tight'>
           Upgrade to Focus Buddy Pro
         </h1>
         <p className='mt-2'>
@@ -93,8 +93,8 @@ export default function Upgrade() {
         </p>
       </header>
 
-      <section className='border-t-bar border-foreground px-4 py-4'>
-        <p className='font-display text-[2.488rem] leading-none tabular-nums'>
+      <section className='border-t border-rule px-4 py-4'>
+        <p className='font-display font-extrabold text-[2.488rem] leading-none tabular-nums'>
           $4.99
         </p>
         <p className='mt-1'>One-time payment, lifetime access</p>
@@ -110,11 +110,11 @@ export default function Upgrade() {
         </p>
       </section>
 
-      <section className='border-t-bar border-foreground'>
+      <section className='border-t border-rule'>
         <h2 className='px-4 pt-3 pb-2 font-sans text-sm font-semibold normal-case tracking-normal text-muted-foreground'>
           What’s included
         </h2>
-        <table className='w-full border-t-bar border-foreground text-left'>
+        <table className='w-full border-t border-rule text-left'>
           <thead>
             <tr className='text-sm text-muted-foreground'>
               <th scope='col' className='px-4 py-2 font-semibold'>
@@ -150,8 +150,8 @@ export default function Upgrade() {
         </table>
       </section>
 
-      <section className='bg-foreground text-background px-4 py-6'>
-        <h2 className='font-display uppercase text-[1.2rem] leading-[1.02]'>
+      <section className='mx-4 my-4 rounded-2xl bg-primary text-primary-foreground px-4 py-6'>
+        <h2 className='font-display font-extrabold text-[1.2rem] leading-tight'>
           Ready to level up your focus?
         </h2>
         <p className='mt-2'>
@@ -161,7 +161,7 @@ export default function Upgrade() {
         <button
           type='button'
           onClick={handleUpgrade}
-          className='mt-4 h-12 px-6 bg-background text-foreground font-semibold uppercase hover:bg-background/90'
+          className='mt-4 h-12 px-6 bg-primary-foreground text-primary font-semibold hover:bg-primary-foreground/90 rounded-full'
         >
           Get Pro for $4.99
         </button>

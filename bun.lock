@@ -48,8 +48,7 @@
       "name": "@focus-buddy/extension",
       "version": "0.0.0",
       "dependencies": {
-        "@fontsource/jost": "^5.3.1",
-        "@fontsource/karla": "^5.3.1",
+        "@fontsource/nunito": "^5.3.1",
         "@hookform/resolvers": "^3.10.0",
         "@radix-ui/react-accordion": "^1.2.11",
         "@radix-ui/react-alert-dialog": "^1.1.14",
@@ -325,9 +324,7 @@
 
     "@focus-buddy/site": ["@focus-buddy/site@workspace:apps/site"],
 
-    "@fontsource/jost": ["@fontsource/jost@5.3.1", "", {}, "sha512-6UPWMmnf1toSJKwYy/h1bVrUo+ORtkOwlJWwfxQHGpdPc1306UKajSAEAEVU0OKVila82QMdj2Am5ckzkhW+Bw=="],
-
-    "@fontsource/karla": ["@fontsource/karla@5.3.1", "", {}, "sha512-08XsqHcTlsswbCHLLrRy5rJwIgCcKzFS0prQiEX6oKGvOMtNmKtc7nYDSGbySR6EisNhDUTK9AYPE7qJZvRdrA=="],
+    "@fontsource/nunito": ["@fontsource/nunito@5.3.1", "", {}, "sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA=="],
 
     "@hookform/resolvers": ["@hookform/resolvers@3.10.0", "", { "peerDependencies": { "react-hook-form": "^7.0.0" } }, "sha512-79Dv+3mDF7i+2ajj7SkypSKHhl1cbln1OGavqrsF7p6mbUv11xpqpacPsGDCTRvCSjEEIez2ef1NveSVL3b0Ag=="],
 

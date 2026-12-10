@@ -1,11 +1,11 @@
-/* Hallmark · shape: app screen · genre: playful · theme: Werkstatt (deal 2/3, seed focus-timer-interrupts-you-1df9·05ea8eec·2026-12-10·r0) · redesign: full
- * nav: top bar · signature: the countdown · states: ready, in session, paused, locked, loading · werkstatt: putty
- * axes: mid/geometric-sans/cool · posture: full-palette · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: E, the setup panel is dense at 400px; kept to ruled rows with one control each */
+/* Hallmark · shape: app screen · genre: playful · theme: brand (Focus Buddy logo) · redesign: restyle
+ * nav: top bar · signature: the countdown · states: ready, in session, paused, locked, loading · brand: mint, sage, forest outline, Nunito
+ * posture: brand · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: E, the setup panel is dense at 400px; kept to one control per row */
 /* Hallmark · answered: 49 the label sits on its own line at 400px and carries nowrap · F16 ::selection and scrollbar-color are themed in styles/base.css */
-@import '@fontsource/jost/700.css';
-@import '@fontsource/karla/400.css';
-@import '@fontsource/karla/600.css';
+@import '@fontsource/nunito/400.css';
+@import '@fontsource/nunito/600.css';
+@import '@fontsource/nunito/800.css';
 @import './styles/tokens.css';
 /* base.css is imported from the entry files after this sheet, so Tailwind's preflight does not erase it. */
 
@@ -14,7 +14,7 @@
 @tailwind utilities;
 
 @layer base {
-  /* shadcn names, mapped onto the Werkstatt tokens */
+  /* shadcn names, mapped onto the brand tokens */
   :root {
     --background: var(--color-paper);
     --foreground: var(--color-ink);
@@ -22,22 +22,22 @@
     --card-foreground: var(--color-ink);
     --popover: var(--color-paper-3);
     --popover-foreground: var(--color-ink);
-    --primary: var(--color-ink);
-    --primary-foreground: var(--color-paper);
+    --primary: var(--color-sage-deep);
+    --primary-foreground: var(--color-paper-3);
     --secondary: var(--color-paper-2);
     --secondary-foreground: var(--color-ink);
     --muted: var(--color-paper-2);
     --muted-foreground: var(--color-muted);
     --accent: var(--color-paper-2);
     --accent-foreground: var(--color-ink);
-    --destructive: var(--color-accent-2-deep);
+    --destructive: var(--color-error);
     --destructive-foreground: var(--color-accent-ink);
-    --success: var(--color-accent);
-    --success-foreground: var(--color-accent-ink);
+    --success: var(--color-sage);
+    --success-foreground: var(--color-ink);
     --border: var(--color-ink);
     --input: var(--color-ink);
     --ring: var(--color-focus);
-    --radius: 0px;
+    --radius: var(--radius-control);
   }
 
   * {

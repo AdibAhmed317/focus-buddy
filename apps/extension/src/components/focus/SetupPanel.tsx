@@ -29,9 +29,9 @@ interface SetupPanelProps {
 
 const label = 'block text-sm font-semibold text-muted-foreground mb-1';
 const field =
-  'w-full h-10 px-3 bg-well border-bar border-foreground text-base tabular-nums';
+  'w-full h-10 px-3 bg-well border-bar border-foreground rounded-lg text-base tabular-nums';
 const smallButton =
-  'h-10 px-3 border-bar border-foreground text-sm font-semibold uppercase hover:bg-accent';
+  'h-10 px-3 border-bar border-foreground text-sm font-semibold hover:bg-accent rounded-full';
 const row = 'border-b border-rule px-4 py-3';
 
 // Clamp typed minutes to 1–60; an emptied field falls back to the given default.
@@ -139,12 +139,12 @@ export function SetupPanel(p: SetupPanelProps) {
 
       <fieldset className={row}>
         <legend className={`${label} float-left w-full`}>Mode</legend>
-        <div className='grid grid-cols-2 border-bar border-foreground clear-both'>
+        <div className='grid grid-cols-2 border-bar border-foreground rounded-full overflow-hidden clear-both'>
           <button
             type='button'
             aria-pressed={p.sessionMode === 'FOCUS'}
             onClick={() => p.setSessionMode('FOCUS')}
-            className={`h-10 text-sm font-semibold uppercase border-r-bar border-foreground ${
+            className={`h-10 text-sm font-semibold border-r-bar border-foreground ${
               p.sessionMode === 'FOCUS'
                 ? 'bg-standard text-standard-foreground'
                 : 'hover:bg-accent'
@@ -156,7 +156,7 @@ export function SetupPanel(p: SetupPanelProps) {
             type='button'
             aria-pressed={p.sessionMode === 'DEEP_FOCUS'}
             onClick={() => p.setSessionMode('DEEP_FOCUS')}
-            className={`h-10 text-sm font-semibold uppercase ${
+            className={`h-10 text-sm font-semibold ${
               p.sessionMode === 'DEEP_FOCUS'
                 ? 'bg-deep text-deep-foreground'
                 : 'hover:bg-accent'
@@ -225,7 +225,7 @@ export function SetupPanel(p: SetupPanelProps) {
         <button
           type='button'
           onClick={p.onDone}
-          className='w-full h-12 bg-foreground text-background font-semibold uppercase hover:bg-foreground/90'
+          className='w-full h-12 bg-primary text-primary-foreground font-semibold hover:bg-primary/90 rounded-full'
         >
           Done
         </button>

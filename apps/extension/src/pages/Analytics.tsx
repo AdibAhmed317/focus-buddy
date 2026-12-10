@@ -81,7 +81,7 @@ export default function Analytics() {
 
   const heading = (
     <header className='px-4 pt-5 pb-4'>
-      <h1 className='font-display uppercase text-[1.728rem] leading-[1.02]'>
+      <h1 className='font-display font-extrabold text-[1.728rem] leading-tight'>
         Focus analytics
       </h1>
     </header>
@@ -97,8 +97,8 @@ export default function Analytics() {
   }
 
   const figure = (value: string | number, label: string) => (
-    <div className='border-b border-r border-foreground px-4 py-3'>
-      <p className='font-display text-[1.728rem] leading-none tabular-nums'>
+    <div className='rounded-xl bg-well border border-rule px-4 py-3'>
+      <p className='font-display font-extrabold text-[1.728rem] leading-none tabular-nums'>
         {value}
       </p>
       <p className='mt-1 text-sm text-muted-foreground'>{label}</p>
@@ -120,8 +120,8 @@ export default function Analytics() {
       >
         {stats && (
           <>
-            <section className='border-t-bar border-foreground'>
-              <div className='grid grid-cols-2 [&>*:nth-child(2n)]:border-r-0'>
+            <section className='border-t border-rule'>
+              <div className='grid grid-cols-2 gap-2 px-4 py-3'>
                 {figure(
                   formatDuration(stats.todayFocusTime),
                   'Focus time today',
@@ -147,7 +147,7 @@ export default function Analytics() {
             </section>
 
             {(stats.deepFocusSessions || 0) > 0 && (
-              <section className='border-t-bar border-foreground'>
+              <section className='border-t border-rule'>
                 <h2 className={sectionHead}>Deep Focus</h2>
                 <div className='grid grid-cols-2 border-t border-foreground [&>*:nth-child(2n)]:border-r-0'>
                   {figure(stats.deepFocusSessions || 0, 'Deep Focus sessions')}
@@ -158,7 +158,7 @@ export default function Analytics() {
                 </div>
                 {stats.focusIntegrityScore !== undefined && (
                   <div className='px-4 py-3'>
-                    <p className='font-display text-[1.728rem] leading-none tabular-nums'>
+                    <p className='font-display font-extrabold text-[1.728rem] leading-none tabular-nums'>
                       {stats.focusIntegrityScore}%
                     </p>
                     <p className='mt-1 text-sm text-muted-foreground'>
@@ -176,14 +176,14 @@ export default function Analytics() {
               </section>
             )}
 
-            <section className='border-t-bar border-foreground'>
+            <section className='border-t border-rule'>
               <h2 className={sectionHead}>Your last 10 focus sessions</h2>
               {sessions.length === 0 ? (
                 <p className='px-4 pb-4'>
                   No sessions yet. Start focusing to see your history.
                 </p>
               ) : (
-                <ul className='border-t border-foreground'>
+                <ul className='border-t border-rule'>
                   {sessions.map((session) => (
                     <li
                       key={session.id}
@@ -201,7 +201,7 @@ export default function Analytics() {
                         </p>
                       </div>
                       {session.mode === 'DEEP_FOCUS' && (
-                        <span className='bg-deep text-deep-foreground px-2 text-sm font-semibold'>
+                        <span className='rounded-full bg-deep text-deep-foreground px-2.5 text-sm font-semibold'>
                           Deep Focus
                         </span>
                       )}

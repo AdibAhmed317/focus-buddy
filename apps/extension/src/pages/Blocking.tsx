@@ -135,14 +135,14 @@ export default function Blocking() {
   return (
     <div>
       <header className='px-4 pt-5 pb-4'>
-        <h1 className='font-display uppercase text-[1.728rem] leading-[1.02]'>
+        <h1 className='font-display font-extrabold text-[1.728rem] leading-tight'>
           Website blocking
         </h1>
         <p className='mt-2'>Block distracting websites during focus sessions</p>
       </header>
 
       {isBlockingActive && (
-        <p className='bg-standard text-standard-foreground px-4 py-3 font-semibold'>
+        <p className='mx-4 mb-3 rounded-xl bg-standard text-standard-foreground px-4 py-3 font-semibold'>
           Blocking is on. These sites stay blocked until you stop your focus
           session.
         </p>
@@ -154,7 +154,7 @@ export default function Blocking() {
         onUpgrade={handleUpgrade}
         isLocked={false} // Always show UI, but limit functionality
       >
-        <section className='border-t-bar border-foreground px-4 py-4'>
+        <section className='border-t border-rule px-4 py-4'>
           <label
             htmlFor='new-site'
             className='block text-sm font-semibold text-muted-foreground mb-1'
@@ -169,13 +169,13 @@ export default function Blocking() {
               onChange={(e) => setNewSite(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && canAddMore && addSite()}
               disabled={!canAddMore}
-              className='flex-1 min-w-0 h-10 px-3 bg-well border-bar border-foreground disabled:opacity-50'
+              className='flex-1 min-w-0 h-10 px-3 bg-well border-bar border-foreground rounded-lg disabled:opacity-50'
             />
             <button
               type='button'
               onClick={addSite}
               disabled={!canAddMore}
-              className='h-10 px-4 bg-foreground text-background text-sm font-semibold uppercase hover:bg-foreground/90 disabled:opacity-50'
+              className='h-10 px-4 bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 rounded-full'
             >
               Add
             </button>
@@ -194,7 +194,7 @@ export default function Blocking() {
             </p>
           )}
           {!canAddMore && (
-            <div className='mt-3 border-bar border-foreground p-3'>
+            <div className='mt-3 rounded-xl border-bar border-foreground p-3'>
               <p className='text-sm'>
                 Free users can block up to {freeLimit} sites. Upgrade to Pro for
                 unlimited blocking.
@@ -210,14 +210,14 @@ export default function Blocking() {
           )}
         </section>
 
-        <section className='border-t-bar border-foreground'>
+        <section className='border-t border-rule'>
           <h2 className='px-4 pt-3 pb-2 font-sans text-sm font-semibold normal-case tracking-normal text-muted-foreground'>
             Blocked during sessions ({blockedSites.length})
           </h2>
           {blockedSites.length === 0 ? (
             <p className='px-4 pb-4'>No websites blocked yet. Add one above.</p>
           ) : (
-            <ul className='border-t border-foreground'>
+            <ul className='border-t border-rule'>
               {blockedSites.map((site) => (
                 <li
                   key={site.id}
