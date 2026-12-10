@@ -17,7 +17,15 @@ export interface FocusSession {
   distractionAttempts?: number; // Count of blocked attempts
   unlockAttempts?: number; // Count of unlock attempts in Deep Focus
   emergencyLockStarted?: number | null; // Timestamp when emergency lock started
+
+  // Task check-ins (optional: older sessions have none)
+  task?: string;
+  onTaskCount?: number;
+  driftedCount?: number;
+  missedCount?: number;
 }
+
+export type CheckInAnswer = 'on' | 'drifted' | 'missed';
 
 export interface SessionStats {
   totalSessions: number;
@@ -42,7 +50,9 @@ export class SessionManager {
   async startSession(
     mode: SessionMode = 'FOCUS',
     deepFocusConfig?: DeepFocusConfig,
+    task?: string,
   ): Promise<FocusSession> {
+    const trimmedTask = task?.trim();
     const session: FocusSession = {
       id: crypto.randomUUID(),
       startTime: Date.now(),
@@ -55,6 +65,7 @@ export class SessionManager {
       distractionAttempts: mode === 'DEEP_FOCUS' ? 0 : undefined,
       unlockAttempts: mode === 'DEEP_FOCUS' ? 0 : undefined,
       emergencyLockStarted: mode === 'DEEP_FOCUS' ? null : undefined,
+      ...(trimmedTask ? { task: trimmedTask } : {}),
     };
 
     this.currentSession = session;
@@ -63,6 +74,7 @@ export class SessionManager {
   }
 
   async pauseSession(): Promise<void> {
+    await this.restore();
     if (this.currentSession && this.currentSession.status === 'active') {
       this.currentSession.status = 'paused';
       this.currentSession.duration = Date.now() - this.currentSession.startTime;
@@ -71,6 +83,7 @@ export class SessionManager {
   }
 
   async resumeSession(): Promise<void> {
+    await this.restore();
     if (this.currentSession && this.currentSession.status === 'paused') {
       this.currentSession.status = 'active';
       // Adjust start time to account for pause
@@ -80,6 +93,7 @@ export class SessionManager {
   }
 
   async incrementSoundCount(): Promise<void> {
+    await this.restore();
     if (this.currentSession) {
       this.currentSession.soundsPlayed++;
       await this.saveSessions();
@@ -87,6 +101,7 @@ export class SessionManager {
   }
 
   async recordBlockAttempt(): Promise<void> {
+    await this.restore();
     if (this.currentSession && this.currentSession.mode === 'DEEP_FOCUS') {
       this.currentSession.distractionAttempts =
         (this.currentSession.distractionAttempts || 0) + 1;
@@ -95,6 +110,7 @@ export class SessionManager {
   }
 
   async recordUnlockAttempt(): Promise<void> {
+    await this.restore();
     if (this.currentSession && this.currentSession.mode === 'DEEP_FOCUS') {
       this.currentSession.unlockAttempts =
         (this.currentSession.unlockAttempts || 0) + 1;
@@ -103,6 +119,7 @@ export class SessionManager {
   }
 
   async startEmergencyLock(): Promise<void> {
+    await this.restore();
     if (this.currentSession && this.currentSession.mode === 'DEEP_FOCUS') {
       this.currentSession.emergencyLockStarted = Date.now();
       await this.saveSessions();
@@ -125,6 +142,7 @@ export class SessionManager {
   async endSession(
     status: 'completed' | 'cancelled' = 'completed',
   ): Promise<FocusSession | null> {
+    await this.restore();
     if (!this.currentSession) return null;
 
     this.currentSession.endTime = Date.now();
@@ -139,6 +157,23 @@ export class SessionManager {
     this.currentSession = null;
 
     return completedSession;
+  }
+
+  // A restarted service worker loses currentSession; adopt the newest unfinished one from storage.
+  private async restore(): Promise<void> {
+    if (this.currentSession) return;
+    const sessions = await this.getSessions();
+    this.currentSession =
+      sessions.find((s) => s.status === 'active' || s.status === 'paused') ?? null;
+  }
+
+  async recordCheckIn(sessionId: string, answer: CheckInAnswer): Promise<boolean> {
+    await this.restore();
+    if (!this.currentSession || this.currentSession.id !== sessionId) return false;
+    const key = answer === 'on' ? 'onTaskCount' : answer === 'drifted' ? 'driftedCount' : 'missedCount';
+    this.currentSession[key] = (this.currentSession[key] ?? 0) + 1;
+    await this.saveSessions();
+    return true;
   }
 
   getCurrentSession(): FocusSession | null {
