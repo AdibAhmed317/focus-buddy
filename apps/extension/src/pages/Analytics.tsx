@@ -1,24 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import { ProFeatureLock } from '@/components/ProFeatureLock';
 import { usePro } from '@/contexts/ProContext';
-import {
-  Calendar,
-  Clock,
-  Flame,
-  TrendingUp,
-  Trophy,
-  ArrowLeft,
-  Lock,
-  AlertTriangle,
-} from 'lucide-react';
 import type { FocusSession, SessionStats } from '@/lib/sessionManager';
 
 export default function Analytics() {
@@ -96,255 +79,143 @@ export default function Analytics() {
     navigate('/upgrade');
   };
 
+  const heading = (
+    <header className='px-4 pt-5 pb-4'>
+      <h1 className='font-display uppercase text-[1.728rem] leading-[1.02]'>
+        Focus analytics
+      </h1>
+    </header>
+  );
+
   if (loading) {
     return (
-      <div className='p-4'>
-        <h1 className='text-lg font-bold mb-4'>Focus Analytics</h1>
-        <p>Loading...</p>
+      <div aria-busy='true'>
+        {heading}
+        <p className='px-4'>Loading…</p>
       </div>
     );
   }
 
+  const figure = (value: string | number, label: string) => (
+    <div className='border-b border-r border-foreground px-4 py-3'>
+      <p className='font-display text-[1.728rem] leading-none tabular-nums'>
+        {value}
+      </p>
+      <p className='mt-1 text-sm text-muted-foreground'>{label}</p>
+    </div>
+  );
+
+  const sectionHead =
+    'px-4 pt-3 pb-2 font-sans text-sm font-semibold normal-case tracking-normal text-muted-foreground';
+
   return (
-    <div className='bg-background p-3 flex flex-col gap-3 text-sm h-full'>
-      <div className='w-full flex-1 overflow-auto min-h-0'>
-        <h1 className='text-lg font-semibold mb-4'>Focus Analytics</h1>
+    <div>
+      {heading}
 
-        <ProFeatureLock
-          featureName='Focus Analytics & History'
-          description='Track your focus sessions, view detailed statistics, and see your progress over time.'
-          onUpgrade={handleUpgrade}
-          isLocked={!isPro}
-        >
-          {stats && (
-            <>
-              {/* Stats Grid */}
-              <div className='grid grid-cols-1 gap-2 mb-4'>
-                <Card>
-                  <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                    <CardTitle className='text-sm font-medium'>Today</CardTitle>
-                    <Clock className='h-4 w-4 text-muted-foreground' />
-                  </CardHeader>
-                  <CardContent>
-                    <div className='text-lg font-bold'>
-                      {formatDuration(stats.todayFocusTime)}
-                    </div>
-                    <p className='text-xs text-muted-foreground'>
-                      Focus time today
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                    <CardTitle className='text-sm font-medium'>
-                      This Week
-                    </CardTitle>
-                    <Calendar className='h-4 w-4 text-muted-foreground' />
-                  </CardHeader>
-                  <CardContent>
-                    <div className='text-lg font-bold'>
-                      {formatDuration(stats.weekFocusTime)}
-                    </div>
-                    <p className='text-xs text-muted-foreground'>
-                      Focus time this week
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                    <CardTitle className='text-sm font-medium'>
-                      Streak
-                    </CardTitle>
-                    <Flame className='h-4 w-4 text-orange-500' />
-                  </CardHeader>
-                  <CardContent>
-                    <div className='text-lg font-bold'>
-                      {stats.currentStreak}
-                    </div>
-                    <p className='text-xs text-muted-foreground'>
-                      Day{stats.currentStreak !== 1 ? 's' : ''} in a row
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                    <CardTitle className='text-sm font-medium'>
-                      Total Sessions
-                    </CardTitle>
-                    <Trophy className='h-4 w-4 text-muted-foreground' />
-                  </CardHeader>
-                  <CardContent>
-                    <div className='text-lg font-bold'>
-                      {stats.totalSessions}
-                    </div>
-                    <p className='text-xs text-muted-foreground'>
-                      Completed sessions
-                    </p>
-                  </CardContent>
-                </Card>
+      <ProFeatureLock
+        featureName='Focus Analytics & History'
+        description='Track your focus sessions, view detailed statistics, and see your progress over time.'
+        onUpgrade={handleUpgrade}
+        isLocked={!isPro}
+      >
+        {stats && (
+          <>
+            <section className='border-t-bar border-foreground'>
+              <div className='grid grid-cols-2 [&>*:nth-child(2n)]:border-r-0'>
+                {figure(
+                  formatDuration(stats.todayFocusTime),
+                  'Focus time today',
+                )}
+                {figure(
+                  formatDuration(stats.weekFocusTime),
+                  'Focus time this week',
+                )}
+                {figure(
+                  stats.currentStreak,
+                  `Day${stats.currentStreak !== 1 ? 's' : ''} in a row`,
+                )}
+                {figure(stats.totalSessions, 'Completed sessions')}
+                {figure(
+                  formatDuration(stats.totalFocusTime),
+                  'Total focus time',
+                )}
+                {figure(
+                  formatDuration(stats.longestSession),
+                  'Longest session',
+                )}
               </div>
+            </section>
 
-              {/* All-Time Stats */}
-              <Card className='mb-4'>
-                <CardHeader>
-                  <CardTitle className='flex items-center gap-2 text-base'>
-                    <TrendingUp className='h-4 w-4' />
-                    All-Time Stats
-                  </CardTitle>
-                  <CardDescription className='text-xs'>
-                    Your overall focus journey
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className='grid grid-cols-1 md:grid-cols-2 gap-3'>
-                  <div>
-                    <p className='text-xs text-muted-foreground'>
-                      Total Focus Time
-                    </p>
-                    <p className='text-lg font-bold'>
-                      {formatDuration(stats.totalFocusTime)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className='text-xs text-muted-foreground'>
-                      Longest Session
-                    </p>
-                    <p className='text-lg font-bold'>
-                      {formatDuration(stats.longestSession)}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Deep Focus Stats */}
-              {(stats.deepFocusSessions || 0) > 0 && (
-                <Card className='mb-4 border-l-4 border-l-primary'>
-                  <CardHeader>
-                    <CardTitle className='flex items-center gap-2 text-base'>
-                      <Lock className='h-4 w-4' />
-                      Deep Focus Insights
-                    </CardTitle>
-                    <CardDescription className='text-xs'>
-                      Your Deep Focus Mode performance
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className='space-y-3'>
-                    <div className='grid grid-cols-1 md:grid-cols-2 gap-3'>
-                      <div className='p-2 bg-secondary/30 rounded-lg'>
-                        <p className='text-xs text-muted-foreground mb-1'>
-                          Deep Focus Sessions
-                        </p>
-                        <p className='text-lg font-bold'>
-                          {stats.deepFocusSessions || 0}
-                        </p>
-                      </div>
-
-                      <div className='p-2 bg-secondary/30 rounded-lg'>
-                        <p className='text-xs text-muted-foreground mb-1 flex items-center gap-1'>
-                          <AlertTriangle className='h-3 w-3' />
-                          Distraction Attempts
-                        </p>
-                        <p className='text-lg font-bold'>
-                          {stats.distractionAttempts || 0}
-                        </p>
-                      </div>
-                    </div>
-
-                    {stats.focusIntegrityScore !== undefined && (
-                      <div className='p-2 bg-secondary/30 rounded-lg'>
-                        <p className='text-xs text-muted-foreground mb-2'>
-                          Focus Integrity Score
-                        </p>
-                        <div className='flex items-end gap-2'>
-                          <span className='text-2xl font-bold'>
-                            {stats.focusIntegrityScore}%
-                          </span>
-                          <div className='text-xs text-muted-foreground'>
-                            {stats.focusIntegrityScore >= 80
-                              ? '🎯 Excellent'
-                              : stats.focusIntegrityScore >= 60
-                                ? '✓ Good'
-                                : stats.focusIntegrityScore >= 40
-                                  ? '⚠ Fair'
-                                  : '❌ Needs Work'}
-                          </div>
-                        </div>
-                        <p className='text-xs text-muted-foreground mt-1'>
-                          Completion rate of sessions
-                        </p>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Recent Sessions */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className='text-base'>Recent Sessions</CardTitle>
-                  <CardDescription className='text-xs'>
-                    Your last 10 focus sessions
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {sessions.length === 0 ? (
-                    <p className='text-xs text-muted-foreground'>
-                      No sessions yet. Start focusing to see your history!
-                    </p>
-                  ) : (
-                    <div className='space-y-2'>
-                      {sessions.map((session) => (
-                        <div
-                          key={session.id}
-                          className='flex items-center justify-between p-2 rounded-lg border bg-card hover:bg-accent/50 transition-colors'
-                        >
-                          <div className='flex-1'>
-                            <div className='flex items-center gap-2 mb-1'>
-                              <span className='text-xs font-medium'>
-                                {formatDate(session.startTime)}
-                              </span>
-                              <span
-                                className={`text-[11px] px-2 py-0.5 rounded-full ${
-                                  session.status === 'completed'
-                                    ? 'bg-green-100 text-green-700'
-                                    : session.status === 'cancelled'
-                                      ? 'bg-gray-100 text-gray-700'
-                                      : session.status === 'active'
-                                        ? 'bg-blue-100 text-blue-700'
-                                        : 'bg-yellow-100 text-yellow-700'
-                                }`}
-                              >
-                                {session.status}
-                              </span>
-                              {session.mode === 'DEEP_FOCUS' && (
-                                <span className='text-[11px] px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 flex items-center gap-1'>
-                                  <Lock className='w-3 h-3' />
-                                  Deep Focus
-                                </span>
-                              )}
-                            </div>
-                            <p className='text-[11px] text-muted-foreground mt-0.5'>
-                              {session.soundsPlayed} reminder
-                              {session.soundsPlayed !== 1 ? 's' : ''}
-                            </p>
-                          </div>
-                          <div className='text-right'>
-                            <p className='text-xs font-semibold'>
-                              {formatDuration(session.duration)}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+            {(stats.deepFocusSessions || 0) > 0 && (
+              <section className='border-t-bar border-foreground'>
+                <h2 className={sectionHead}>Deep Focus</h2>
+                <div className='grid grid-cols-2 border-t border-foreground [&>*:nth-child(2n)]:border-r-0'>
+                  {figure(stats.deepFocusSessions || 0, 'Deep Focus sessions')}
+                  {figure(
+                    stats.distractionAttempts || 0,
+                    'Distraction attempts',
                   )}
-                </CardContent>
-              </Card>
-            </>
-          )}
-        </ProFeatureLock>
-      </div>
+                </div>
+                {stats.focusIntegrityScore !== undefined && (
+                  <div className='px-4 py-3'>
+                    <p className='font-display text-[1.728rem] leading-none tabular-nums'>
+                      {stats.focusIntegrityScore}%
+                    </p>
+                    <p className='mt-1 text-sm text-muted-foreground'>
+                      Focus integrity, the completion rate of sessions:{' '}
+                      {stats.focusIntegrityScore >= 80
+                        ? 'excellent'
+                        : stats.focusIntegrityScore >= 60
+                          ? 'good'
+                          : stats.focusIntegrityScore >= 40
+                            ? 'fair'
+                            : 'needs work'}
+                    </p>
+                  </div>
+                )}
+              </section>
+            )}
+
+            <section className='border-t-bar border-foreground'>
+              <h2 className={sectionHead}>Your last 10 focus sessions</h2>
+              {sessions.length === 0 ? (
+                <p className='px-4 pb-4'>
+                  No sessions yet. Start focusing to see your history.
+                </p>
+              ) : (
+                <ul className='border-t border-foreground'>
+                  {sessions.map((session) => (
+                    <li
+                      key={session.id}
+                      className='flex items-start gap-3 border-b border-rule px-4 py-2'
+                    >
+                      <div className='min-w-0 flex-1'>
+                        <p className='font-semibold'>
+                          {formatDate(session.startTime)}
+                        </p>
+                        <p className='text-sm text-muted-foreground'>
+                          <span className='capitalize'>{session.status}</span>
+                          {', '}
+                          {session.soundsPlayed} reminder
+                          {session.soundsPlayed !== 1 ? 's' : ''}
+                        </p>
+                      </div>
+                      {session.mode === 'DEEP_FOCUS' && (
+                        <span className='bg-deep text-deep-foreground px-2 text-sm font-semibold'>
+                          Deep Focus
+                        </span>
+                      )}
+                      <p className='font-semibold tabular-nums'>
+                        {formatDuration(session.duration)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+      </ProFeatureLock>
     </div>
   );
 }

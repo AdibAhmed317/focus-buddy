@@ -1,14 +1,9 @@
-import { Crown } from 'lucide-react';
-import { Badge } from './ui/badge';
-
 export function ProBadge({ className }: { className?: string }) {
   return (
-    <Badge
-      variant='default'
-      className={`bg-gradient-to-r from-amber-500 to-orange-500 text-white ${className}`}
+    <span
+      className={`inline-flex items-center border-bar border-foreground px-2 text-sm font-semibold ${className ?? ''}`}
     >
-      <Crown className='w-3 h-3 mr-1' />
-      PRO
-    </Badge>
+      Pro
+    </span>
   );
 }

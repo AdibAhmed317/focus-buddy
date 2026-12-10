@@ -1,19 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { ProFeatureLock } from '@/components/ProFeatureLock';
 import { usePro } from '@/contexts/ProContext';
-import { Shield, Trash2, Plus, AlertCircle } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 
 interface BlockedSite {
   id: string;
@@ -145,139 +133,116 @@ export default function Blocking() {
   const canAddMore = isPro || blockedSites.length < freeLimit;
 
   return (
-    <div className='bg-background p-3 flex flex-col gap-3 text-sm h-full'>
-      <div className='w-full flex-1 overflow-auto min-h-0'>
-        <div className='flex items-center justify-between mb-4'>
-          <div>
-            <h1 className='text-lg font-semibold'>Website Blocking</h1>
-            <p className='text-xs text-muted-foreground mt-1'>
-              Block distracting websites during focus sessions
-            </p>
+    <div>
+      <header className='px-4 pt-5 pb-4'>
+        <h1 className='font-display uppercase text-[1.728rem] leading-[1.02]'>
+          Website blocking
+        </h1>
+        <p className='mt-2'>Block distracting websites during focus sessions</p>
+      </header>
+
+      {isBlockingActive && (
+        <p className='bg-standard text-standard-foreground px-4 py-3 font-semibold'>
+          Blocking is on. These sites stay blocked until you stop your focus
+          session.
+        </p>
+      )}
+
+      <ProFeatureLock
+        featureName='Website Blocking'
+        description='Block unlimited distracting websites during focus sessions. Free users can block up to 3 sites.'
+        onUpgrade={handleUpgrade}
+        isLocked={false} // Always show UI, but limit functionality
+      >
+        <section className='border-t-bar border-foreground px-4 py-4'>
+          <label
+            htmlFor='new-site'
+            className='block text-sm font-semibold text-muted-foreground mb-1'
+          >
+            Add a website, like youtube.com
+          </label>
+          <div className='flex gap-2'>
+            <input
+              id='new-site'
+              placeholder='example.com'
+              value={newSite}
+              onChange={(e) => setNewSite(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && canAddMore && addSite()}
+              disabled={!canAddMore}
+              className='flex-1 min-w-0 h-10 px-3 bg-well border-bar border-foreground disabled:opacity-50'
+            />
+            <button
+              type='button'
+              onClick={addSite}
+              disabled={!canAddMore}
+              className='h-10 px-4 bg-foreground text-background text-sm font-semibold uppercase hover:bg-foreground/90 disabled:opacity-50'
+            >
+              Add
+            </button>
           </div>
-          {isBlockingActive && (
-            <Badge variant='default' className='bg-green-500'>
-              <Shield className='w-3 h-3 mr-1' />
-              Active
-            </Badge>
+          {error && (
+            <p
+              role='alert'
+              className='mt-2 text-sm font-semibold text-destructive'
+            >
+              {error}
+            </p>
           )}
-        </div>
+          {!isPro && (
+            <p className='mt-2 text-sm text-muted-foreground tabular-nums'>
+              Free: {blockedSites.length} of {freeLimit} sites used
+            </p>
+          )}
+          {!canAddMore && (
+            <div className='mt-3 border-bar border-foreground p-3'>
+              <p className='text-sm'>
+                Free users can block up to {freeLimit} sites. Upgrade to Pro for
+                unlimited blocking.
+              </p>
+              <button
+                type='button'
+                onClick={handleUpgrade}
+                className='mt-2 text-sm font-semibold underline decoration-2 underline-offset-4'
+              >
+                Upgrade to Pro
+              </button>
+            </div>
+          )}
+        </section>
 
-        {isBlockingActive && (
-          <Alert className='mb-4'>
-            <AlertCircle className='h-4 w-4' />
-            <AlertDescription className='text-xs'>
-              Website blocking is currently active. Blocked sites will be
-              inaccessible until you stop your focus session.
-            </AlertDescription>
-          </Alert>
-        )}
-
-        <ProFeatureLock
-          featureName='Website Blocking'
-          description='Block unlimited distracting websites during focus sessions. Free users can block up to 3 sites.'
-          onUpgrade={handleUpgrade}
-          isLocked={false} // Always show UI, but limit functionality
-        >
-          <Card className='mb-4'>
-            <CardHeader>
-              <CardTitle className='text-base'>Add Website to Block</CardTitle>
-              <CardDescription className='text-xs'>
-                Enter the website URL (e.g., twitter.com, youtube.com,
-                reddit.com)
-                {!isPro && (
-                  <span className='block mt-2 text-xs text-orange-600'>
-                    Free: {blockedSites.length}/{freeLimit} sites used
-                  </span>
-                )}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className='flex gap-2'>
-                <Input
-                  placeholder='example.com'
-                  value={newSite}
-                  onChange={(e) => setNewSite(e.target.value)}
-                  onKeyDown={(e) =>
-                    e.key === 'Enter' && canAddMore && addSite()
-                  }
-                  disabled={!canAddMore}
-                />
-                <Button
-                  onClick={addSite}
-                  disabled={!canAddMore}
-                  className='gap-2'
+        <section className='border-t-bar border-foreground'>
+          <h2 className='px-4 pt-3 pb-2 font-sans text-sm font-semibold normal-case tracking-normal text-muted-foreground'>
+            Blocked during sessions ({blockedSites.length})
+          </h2>
+          {blockedSites.length === 0 ? (
+            <p className='px-4 pb-4'>No websites blocked yet. Add one above.</p>
+          ) : (
+            <ul className='border-t border-foreground'>
+              {blockedSites.map((site) => (
+                <li
+                  key={site.id}
+                  className='flex items-center gap-3 border-b border-rule px-4 py-2'
                 >
-                  <Plus className='w-4 h-4' />
-                  Add
-                </Button>
-              </div>
-              {error && <p className='text-xs text-red-500 mt-2'>{error}</p>}
-              {!canAddMore && (
-                <div className='mt-3 p-3 bg-orange-50 border border-orange-200 rounded-lg'>
-                  <p className='text-xs text-orange-700'>
-                    Free users can block up to {freeLimit} sites. Upgrade to Pro
-                    for unlimited blocking.
-                  </p>
-                  <Button
-                    onClick={handleUpgrade}
-                    size='sm'
-                    className='mt-2 bg-orange-500 hover:bg-orange-600'
+                  <div className='min-w-0 flex-1'>
+                    <p className='truncate font-semibold'>{site.url}</p>
+                    <p className='text-sm text-muted-foreground'>
+                      Added {new Date(site.addedAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <button
+                    type='button'
+                    onClick={() => removeSite(site.id)}
+                    aria-label={`Remove ${site.url}`}
+                    className='h-10 px-3 text-sm font-semibold underline decoration-2 underline-offset-4 hover:text-destructive'
                   >
-                    Upgrade to Pro
-                  </Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className='text-base'>
-                Blocked Websites ({blockedSites.length})
-              </CardTitle>
-              <CardDescription className='text-xs'>
-                These websites will be blocked during active focus sessions
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {blockedSites.length === 0 ? (
-                <p className='text-xs text-muted-foreground text-center py-8'>
-                  No websites blocked yet. Add your first distraction above!
-                </p>
-              ) : (
-                <div className='space-y-2'>
-                  {blockedSites.map((site) => (
-                    <div
-                      key={site.id}
-                      className='flex items-center justify-between p-2 rounded-lg border bg-card hover:bg-accent/50 transition-colors'
-                    >
-                      <div className='flex items-center gap-2'>
-                        <Shield className='w-3 h-3 text-muted-foreground flex-shrink-0' />
-                        <div className='min-w-0'>
-                          <p className='text-xs font-medium truncate'>
-                            {site.url}
-                          </p>
-                          <p className='text-[11px] text-muted-foreground'>
-                            Added {new Date(site.addedAt).toLocaleDateString()}
-                          </p>
-                        </div>
-                      </div>
-                      <Button
-                        variant='ghost'
-                        size='sm'
-                        onClick={() => removeSite(site.id)}
-                        className='hover:bg-red-50 hover:text-red-600 h-7 w-7 p-0 flex-shrink-0 ml-2'
-                      >
-                        <Trash2 className='w-3 h-3' />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </ProFeatureLock>
-      </div>
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </ProFeatureLock>
     </div>
   );
 }
