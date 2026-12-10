@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ReadyView } from './focus/ReadyView';
 import { SessionView } from './focus/SessionView';
+import { PinHint } from './focus/PinHint';
 import { SetupPanel } from './focus/SetupPanel';
 import { describeBlocking, describeSetup, lockLabel } from '@/lib/sessionView';
 import { loadPresets, startPreset, type FocusPreset } from '@/lib/presets';
@@ -535,6 +536,7 @@ const RandomFocusSound = ({
 
   return (
     <div className='w-full'>
+      {stateLoaded && !isRunning && <PinHint />}
       {screen}
 
       {showOpenInTabButton && (

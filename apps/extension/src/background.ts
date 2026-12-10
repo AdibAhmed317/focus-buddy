@@ -839,7 +839,11 @@ chrome.runtime.onMessage.addListener(
   },
 );
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
+  // First install: open the app, where the pin hint greets the user.
+  if (details?.reason === 'install') {
+    chrome.tabs?.create({ url: chrome.runtime.getURL('index.html') });
+  }
   console.log(
     'Extension installed/updated - clearing alarms and creating offscreen',
   );

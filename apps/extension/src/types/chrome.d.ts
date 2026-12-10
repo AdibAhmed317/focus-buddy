@@ -49,6 +49,9 @@ declare const chrome: {
       };
     };
   };
+  action?: {
+    getUserSettings?(): Promise<{ isOnToolbar: boolean }>;
+  };
   tabs?: {
     create(createProperties: { url: string }): void;
     query(queryInfo: { windowId?: number }): Promise<{ url?: string }[]>;
