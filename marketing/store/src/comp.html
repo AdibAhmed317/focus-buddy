@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: N; font-weight: 800; src: url(/nunito-latin-800-normal.woff2); }
+@font-face { font-family: N; font-weight: 900; src: url(/nunito-latin-900-normal.woff2); }
+@font-face { font-family: N; font-weight: 400; src: url(/nunito-latin-400-normal.woff2); }
+:root { --paper: #e9f0e9; --ink: #1f2f25; --soft: #4f6457; --deep: #4e6b58; --card: #ffffff; }
+html, body { margin: 0; overflow: hidden; }
+body { font-family: N, sans-serif; color: var(--ink); background: var(--paper); }
+.stage { position: relative; overflow: hidden; background: radial-gradient(circle at 85% 15%, #d6e4d8 0 22%, transparent 22.2%), radial-gradient(circle at 8% 100%, #dce8de 0 26%, transparent 26.2%), var(--paper); }
+.brand { display: flex; align-items: center; gap: 12px; font-weight: 900; font-size: 28px; }
+.brand img { height: 48px; }
+h1 { font-weight: 900; font-size: 66px; line-height: 1.02; margin: 28px 0 0; letter-spacing: -0.01em; }
+p.sub { font-weight: 800; font-size: 27px; line-height: 1.35; color: var(--soft); margin: 22px 0 0; }
+.card { position: absolute; background: var(--card); border-radius: 28px; overflow: hidden;
+  box-shadow: 0 30px 70px rgba(31,47,37,.18), 0 4px 14px rgba(31,47,37,.08); }
+.card iframe { border: 0; transform-origin: 0 0; display: block; }
+.pill { display: inline-block; margin-top: 30px; background: var(--deep); color: #fff; font-weight: 900; font-size: 24px; padding: 14px 26px; border-radius: 999px; }
+</style></head><body>
+<script>
+const k = new URLSearchParams(location.search).get('k');
+const S = {
+  checkin: { h: 'Your buddy asks:<br>still on task?', p: 'Random check-ins catch you drifting.<br>One click: On task or Drifted.', src: '/ui-checkin.html', w: 420, ih: 230, scale: 1.22, y: 260 },
+  ready:   { h: 'Set it once.<br>Press Start.', p: 'Random reminders, a calm sound,<br>and your distracting sites blocked.', src: '/ui-popup.html?s=ready', w: 420, ih: 400, scale: 1.3, y: 140 },
+  session: { h: 'Lock yourself<br>into focus', p: 'Deep Focus blocks distractions.<br>The lock stops you quitting early.', src: '/ui-popup.html?s=session', w: 420, ih: 412, scale: 1.3, y: 135 },
+  stats:   { h: 'See if you<br>really focused', p: 'Focus time, streaks, and how often<br>you were actually on task.', src: '/ui-index.html?route=/analytics', w: 480, ih: 590, scale: 1.08, y: 80 },
+};
+const W = 1280, H = 800;
+if (S[k]) {
+  const s = S[k], cw = s.w * s.scale, ch = s.ih * s.scale;
+  document.body.innerHTML = `<div class="stage" style="width:${W}px;height:${H}px">
+    <div style="position:absolute;left:84px;top:0;bottom:0;width:560px;display:flex;flex-direction:column;justify-content:center">
+      <div class="brand"><img src="/buddy-hd.png" alt="">Focus Buddy</div>
+      <h1>${s.h}</h1><p class="sub">${s.p}</p></div>
+    <div class="card" style="left:${W - 84 - cw}px;top:${(H - ch) / 2}px;width:${cw}px;height:${ch}px">
+      <iframe src="${s.src}" style="width:${s.w}px;height:${s.ih}px;transform:scale(${s.scale})"></iframe></div></div>`;
+} else if (k === 'free') {
+  document.body.innerHTML = `<div class="stage" style="width:${W}px;height:${H}px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
+    <img src="/buddy-hd.png" style="height:250px" alt="">
+    <h1 style="font-size:84px;margin-top:20px">Free. No account. No ads.</h1>
+    <p class="sub" style="font-size:32px">Your sessions and stats stay in your own browser.</p></div>`;
+} else if (k === 'tile') {
+  document.body.innerHTML = `<div class="stage" style="width:440px;height:280px;display:flex;align-items:center;gap:18px;padding:0 30px;box-sizing:border-box">
+    <img src="/buddy-hd.png" style="height:120px" alt="">
+    <div><div style="font-weight:900;font-size:44px;line-height:1">Focus<br>Buddy</div>
+    <div style="font-weight:800;font-size:21px;color:var(--soft);margin-top:10px">Stay on task.</div></div></div>`;
+} else if (k === 'marquee') {
+  document.body.innerHTML = `<div class="stage" style="width:1400px;height:560px">
+    <img src="/buddy-hd.png" style="position:absolute;left:60px;top:170px;height:220px" alt="">
+    <div style="position:absolute;left:390px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center">
+      <h1 style="margin:0;font-size:60px">Your buddy for<br>staying on task</h1>
+      <p class="sub">Check-ins, blocking, focus locks.</p></div>
+    <div class="card" style="left:${1400 - 80 - 420 * 1.15}px;top:${(560 - 300 * 1.15) / 2}px;width:${420 * 1.15}px;height:${300 * 1.15}px">
+      <iframe src="/ui-checkin.html" style="width:420px;height:300px;transform:scale(1.15)"></iframe></div></div>`;
+}
+</script></body></html>
