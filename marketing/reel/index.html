@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Focus Buddy reel</title>
+<title>Focus Buddy reel v2</title>
 <style>
   @font-face { font-family: 'Nunito'; font-weight: 400; src: url(assets/nunito-latin-400-normal.woff2) format('woff2'); }
   @font-face { font-family: 'Nunito'; font-weight: 800; src: url(assets/nunito-latin-800-normal.woff2) format('woff2'); }
   @font-face { font-family: 'Nunito'; font-weight: 900; src: url(assets/nunito-latin-900-normal.woff2) format('woff2'); }
   html, body { margin: 0; background: #111; color: #eee; font-family: Nunito, sans-serif; }
   .wrap { display: flex; gap: 24px; padding: 16px; align-items: flex-start; }
-  canvas { height: 90vh; aspect-ratio: 9 / 16; background: #000; }
+  canvas { height: 92vh; aspect-ratio: 9 / 16; background: #000; }
   button { font: 800 16px Nunito, sans-serif; padding: 10px 18px; border-radius: 999px; border: 0; cursor: pointer; margin: 0 8px 8px 0; }
-  #status { margin-top: 8px; max-width: 320px; }
+  #status { margin-top: 8px; max-width: 340px; line-height: 1.4; }
 </style>
 </head>
 <body>
@@ -20,224 +20,404 @@
   <div>
     <button id="play">Play</button>
     <button id="record">Record video</button>
-    <p id="status">Voice clips: checking voice/1.mp3 to voice/6.mp3</p>
+    <label><input type="checkbox" id="safe" /> Show safe area</label>
+    <p id="status">Voice clips: checking voice/1 to voice/6</p>
   </div>
 </div>
 <script>
-// Focus Buddy reel: 15 s, 1080x1920. Every frame is drawn here and every sound is synthesized,
-// so the reel can be re-recorded at any time. Drop ElevenLabs clips in voice/1.mp3 to voice/6.mp3.
-const W = 1080, H = 1920, DURATION = 15;
+// Focus Buddy reel v2: a 16 s POV skit, 1080x1920. Drawn and scored in the browser.
+// Content stays inside the Reels/TikTok safe area (x 90-960, y 250-1480) at phone-native sizes.
+const W = 1080, H = 1920, DURATION = 16;
 const C = {
-  paper: '#e9f0e9', paper3: '#f6faf6', ink: '#263a2e', sage: '#84a090', sageDeep: '#4e6b58',
-  forest: '#2f4a3a', well: '#dbe6dc', rule: '#b7c7ba', error: '#a4473b',
+  paper: '#e9f0e9', white: '#ffffff', ink: '#1f2f25', soft: '#5d7264', sage: '#84a090',
+  sageDeep: '#4e6b58', well: '#dbe6dc', rule: '#c9d6cb', error: '#c0392b', dark: '#121815',
+  thumbs: ['#e8b4a0', '#a9c4e6', '#f0d58c', '#c6b3e3', '#9fd3c0', '#f2a7b8'],
 };
 const cv = document.getElementById('c');
 const g = cv.getContext('2d');
-const buddy = new Image();
-buddy.src = 'assets/buddy.png';
 
-// ---------- easing and drawing helpers ----------
-const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+// ---------- the buddy, cut sharp from the 1024px logo ----------
+// Flood-fills the mint background from the crop's border, so the white face (enclosed by its outline) stays.
+let buddyImg = null;
+const logo = new Image();
+logo.src = 'assets/logo.jpg';
+function cutBuddy() {
+  const sx = 362, sy = 272, sw = 300, sh = 326;
+  const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(logo, sx, sy, sw, sh, 0, 0, sw, sh);
+  const img = x.getImageData(0, 0, sw, sh), d = img.data;
+  const br = d[0], bg = d[1], bb = d[2];
+  const dist = (i) => Math.hypot(d[i] - br, d[i + 1] - bg, d[i + 2] - bb);
+  const T1 = 22, T2 = 70, seen = new Uint8Array(sw * sh), stack = [];
+  for (let i = 0; i < sw; i++) stack.push(i, (sh - 1) * sw + i);
+  for (let j = 0; j < sh; j++) stack.push(j * sw, j * sw + sw - 1);
+  while (stack.length) {
+    const p = stack.pop();
+    if (seen[p]) continue;
+    seen[p] = 1;
+    const dd = dist(p * 4);
+    if (dd >= T2) continue;
+    if (dd >= T1) { d[p * 4 + 3] = Math.round(255 * (dd - T1) / (T2 - T1)); continue; } // soft edge, stop here
+    d[p * 4 + 3] = 0;
+    const px = p % sw, py = (p - px) / sw;
+    if (px > 0) stack.push(p - 1);
+    if (px < sw - 1) stack.push(p + 1);
+    if (py > 0) stack.push(p - sw);
+    if (py < sh - 1) stack.push(p + sw);
+  }
+  x.putImageData(img, 0, 0);
+  buddyImg = c;
+}
+
+// ---------- helpers ----------
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const prog = (t, a, b) => clamp((t - a) / (b - a));
-const outBack = (x) => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * (x - 1) ** 3 + c1 * (x - 1) ** 2; };
-const outCubic = (x) => 1 - (1 - x) ** 3;
-const font = (size, weight = 900) => `${weight} ${size}px Nunito`;
+const outBack = (v) => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * (v - 1) ** 3 + c1 * (v - 1) ** 2; };
+const outCubic = (v) => 1 - (1 - v) ** 3;
+const inOut = (v) => (v < 0.5 ? 4 * v ** 3 : 1 - (-2 * v + 2) ** 3 / 2);
+const lerp = (a, b, k) => a + (b - a) * k;
+const font = (size, weight = 800) => `${weight} ${size}px Nunito`;
+const pop = (t, at, dur = 0.3) => outBack(prog(t, at, at + dur));
 
-function text(str, x, y, size, color, weight = 900, align = 'center') {
-  g.font = font(size, weight);
-  g.fillStyle = color;
-  g.textAlign = align;
-  g.textBaseline = 'middle';
+function text(str, x, y, size, color, weight = 800, align = 'center') {
+  g.font = font(size, weight); g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle';
   g.fillText(str, x, y);
 }
-function rr(x, y, w, h, r, fill, stroke, lw = 6) {
-  g.beginPath();
-  g.roundRect(x, y, w, h, r);
+function rr(x, y, w, h, r, fill, stroke, lw = 4) {
+  g.beginPath(); g.roundRect(x, y, w, h, r);
   if (fill) { g.fillStyle = fill; g.fill(); }
   if (stroke) { g.lineWidth = lw; g.strokeStyle = stroke; g.stroke(); }
 }
-function pop(t, at, dur = 0.35) { return outBack(prog(t, at, at + dur)); }
-function scaled(s, cx, cy, fn) {
-  g.save(); g.translate(cx, cy); g.scale(s, s); g.translate(-cx, -cy); fn(); g.restore();
+function scaled(s, cx, cy, fn) { g.save(); g.translate(cx, cy); g.scale(s, s); g.translate(-cx, -cy); fn(); g.restore(); }
+function shadow(fn, blur = 40, dy = 14) {
+  g.save(); g.shadowColor = 'rgba(20,40,28,0.18)'; g.shadowBlur = blur; g.shadowOffsetY = dy; fn(); g.restore();
 }
-function drawBuddy(cx, cy, h, s = 1, halo = false) {
-  if (!buddy.complete || s <= 0) return;
-  const w = h * (buddy.width / buddy.height);
-  scaled(s, cx, cy, () => {
-    // On dark backgrounds a light disc keeps the buddy readable.
-    if (halo) { g.fillStyle = C.paper; g.beginPath(); g.arc(cx, cy, h * 0.62, 0, Math.PI * 2); g.fill(); }
-    g.drawImage(buddy, cx - w / 2, cy - h / 2, w, h);
-  });
-}
-function shake(t, at, len = 0.3, amp = 26) {
+function shake(t, at, len = 0.3, amp = 18) {
   const k = 1 - prog(t, at, at + len);
   if (t < at || k <= 0) return [0, 0];
-  return [Math.sin(t * 90) * amp * k, Math.cos(t * 77) * amp * k];
+  return [Math.sin(t * 95) * amp * k, Math.cos(t * 81) * amp * k];
 }
-function caption(str, t, at, y = 300, size = 120, color = C.ink) {
-  const s = pop(t, at, 0.3);
+
+// TikTok-style caption: white pill, dark text, pops in.
+function cap(str, t, at, y = 330) {
+  const s = pop(t, at, 0.25);
   if (s <= 0) return;
-  scaled(s, W / 2, y, () => text(str, W / 2, y, size, color));
+  const lines = str.split('\n'), size = 58, lh = 72;
+  g.font = font(size, 900);
+  const w = Math.max(...lines.map((l) => g.measureText(l).width)) + 72, h = lines.length * lh + 40;
+  scaled(s, W / 2, y, () => {
+    shadow(() => rr(W / 2 - w / 2, y - h / 2, w, h, 28, C.white), 30, 10);
+    lines.forEach((l, i) => text(l, W / 2, y - h / 2 + 20 + lh / 2 + i * lh, size, C.ink, 900));
+  });
 }
-function button(label, x, y, w, h, filled, pressed = 0) {
-  const dy = pressed * 8;
-  rr(x, y + dy, w, h, h / 2, filled ? C.sageDeep : C.paper3, filled ? null : C.ink, 6);
-  text(label, x + w / 2, y + h / 2 + dy, 54, filled ? C.paper3 : C.ink, 800);
+
+function drawBuddy(cx, cy, h, s = 1, rings = 0) {
+  if (!buddyImg || s <= 0) return;
+  const w = h * (buddyImg.width / buddyImg.height);
+  scaled(s, cx, cy, () => {
+    if (rings > 0) waves(cx, cy, h, rings);
+    g.drawImage(buddyImg, cx - w / 2, cy - h / 2, w, h);
+  });
 }
-function browserBar(url, t, y = 760) {
-  rr(90, y, 900, 150, 40, C.paper3, C.ink, 6);
-  g.fillStyle = C.sage;
-  g.beginPath(); g.arc(170, y + 75, 22, 0, Math.PI * 2); g.fill();
-  text(url, 220, y + 75, 64, C.ink, 800, 'left');
-  if (Math.floor(t * 4) % 2 === 0) {
-    g.font = font(64, 800);
-    const w = g.measureText(url).width;
-    g.fillStyle = C.ink;
-    g.fillRect(228 + w, y + 40, 6, 70);
+// The sound waves from the logo, animated: rings > 0 is their opacity.
+function waves(cx, cy, h, alpha) {
+  g.save(); g.lineCap = 'round'; g.strokeStyle = C.sage; g.lineWidth = h * 0.035;
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
+    g.globalAlpha = alpha * (1 - i * 0.25);
+    const r = h * (0.62 + i * 0.13);
+    g.beginPath();
+    if (side < 0) g.arc(cx, cy, r, Math.PI - 0.45, Math.PI + 0.45);
+    else g.arc(cx, cy, r, -0.45, 0.45);
+    g.stroke();
+  }
+  g.restore();
+}
+
+function pointer(x, y, pressed = 0) {
+  g.save(); g.translate(x, y); g.scale(2 - pressed * 0.25, 2 - pressed * 0.25);
+  g.beginPath();
+  g.moveTo(0, 0); g.lineTo(0, 26); g.lineTo(7, 20); g.lineTo(12, 31); g.lineTo(16, 29); g.lineTo(11, 18); g.lineTo(20, 18); g.closePath();
+  g.fillStyle = C.ink; g.fill(); g.lineWidth = 2; g.strokeStyle = C.white; g.stroke();
+  g.restore();
+}
+
+// ---------- the browser ----------
+const B = { x: 110, y: 470, w: 860, h: 860 };
+function tabStrip(tabs, active, t) {
+  const n = tabs.length, avail = B.w - 40, tw = Math.min(260, avail / n);
+  tabs.forEach((label, i) => {
+    const x = B.x + 20 + i * tw, on = i === active;
+    rr(x + 3, B.y + 16, tw - 6, 56, 16, on ? C.white : C.well);
+    if (tw > 70) {
+      g.save(); g.beginPath(); g.rect(x + 14, B.y + 16, tw - 34, 56); g.clip();
+      text(label, x + 20, B.y + 45, 24, on ? C.ink : C.soft, 800, 'left');
+      g.restore();
+    } else {
+      g.fillStyle = C.thumbs[i % C.thumbs.length]; g.beginPath(); g.arc(x + tw / 2, B.y + 44, Math.min(10, tw / 4), 0, 7); g.fill();
+    }
+  });
+}
+function addressBar(url, t, caret = false) {
+  rr(B.x + 24, B.y + 86, B.w - 48, 60, 30, C.paper);
+  text(url, B.x + 56, B.y + 116, 28, C.ink, 800, 'left');
+  if (caret && Math.floor(t * 4) % 2 === 0) {
+    g.font = font(28, 800); const w = g.measureText(url).width;
+    g.fillStyle = C.ink; g.fillRect(B.x + 60 + w, B.y + 100, 3, 32);
   }
 }
-const typed = (str, t, a, b) => str.slice(0, Math.round(str.length * prog(t, a, b)));
+function browser(t, { tabs, active = 0, url, caret = false, content }) {
+  shadow(() => rr(B.x, B.y, B.w, B.h, 34, C.well));
+  tabStrip(tabs, active, t);
+  rr(B.x + 8, B.y + 72, B.w - 16, B.h - 80, 28, C.white);
+  addressBar(url, t, caret);
+  g.save(); g.beginPath(); g.roundRect(B.x + 8, B.y + 160, B.w - 16, B.h - 168, [0, 0, 28, 28]); g.clip();
+  content(B.x + 8, B.y + 160, B.w - 16, B.h - 168);
+  g.restore();
+}
+function docPage(t, x, y, w, h, typedText, caret) {
+  g.fillStyle = C.paper; g.fillRect(x, y, w, h);
+  rr(x + 70, y + 40, w - 140, h + 40, 10, C.white, C.rule, 2);
+  text('Essay: due tomorrow', x + 120, y + 110, 40, C.ink, 900, 'left');
+  g.fillStyle = C.rule;
+  [0.92, 0.8, 0.88].forEach((k, i) => rr(x + 120, y + 170 + i * 46, (w - 240) * k, 16, 8, C.rule));
+  text(typedText, x + 120, y + 330, 32, C.ink, 400, 'left');
+  if (caret && Math.floor(t * 3) % 2 === 0) {
+    g.font = font(32, 400); const tw = g.measureText(typedText).width;
+    g.fillStyle = C.ink; g.fillRect(x + 124 + tw, y + 310, 3, 40);
+  }
+}
+function videoGrid(x, y, w, h, seed) {
+  g.fillStyle = C.white; g.fillRect(x, y, w, h);
+  const cols = 2, gw = (w - 90) / cols, gh = gw * 0.56;
+  for (let i = 0; i < 6; i++) {
+    const cx = x + 30 + (i % cols) * (gw + 30), cy = y + 30 + Math.floor(i / cols) * (gh + 80);
+    rr(cx, cy, gw, gh, 18, C.thumbs[(i + seed) % C.thumbs.length]);
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.beginPath(); g.moveTo(cx + gw / 2 - 18, cy + gh / 2 - 24); g.lineTo(cx + gw / 2 + 26, cy + gh / 2); g.lineTo(cx + gw / 2 - 18, cy + gh / 2 + 24); g.fill();
+    rr(cx, cy + gh + 18, gw * 0.85, 14, 7, C.rule);
+    rr(cx, cy + gh + 44, gw * 0.5, 14, 7, C.well);
+  }
+}
 
-// ---------- scenes: [start, end, draw(t)] ----------
+// ---------- scenes ----------
+const TABS = ['Essay: due tomorrow', 'youtube.com', 'reddit.com', 'how do octopuses sleep', 'cat compilation 4',
+  'amazon.com', 'is cereal a soup', 'netflix.com', 'reddit.com', 'youtube.com', 'top 10 sharks', 'reddit.com',
+  'why am i like this', 'youtube.com', 'reddit.com', 'news', 'youtube.com', 'shorts'];
 const scenes = [
-  // Hook: the buddy bursts in.
-  [0, 1.7, (t) => {
-    g.fillStyle = t < 0.08 ? '#000' : C.sageDeep; g.fillRect(0, 0, W, H);
-    const [sx, sy] = shake(t, 0.08, 0.5, 40);
+  // 1. The setup
+  [0, 2.0, (t) => {
+    bg();
+    browser(t, { tabs: TABS.slice(0, 1), url: 'docs: essay', content: (x, y, w, h) =>
+      docPage(t, x, y, w, h, 'The main reason is'.slice(0, Math.round(18 * prog(t, 0.5, 1.3))), true) });
+    cap('POV: you finally sit\ndown to work', t, 0.05);
+  }],
+  // 2. Tabs multiply
+  [2.0, 3.7, (t) => {
+    bg();
+    const n = clamp(Math.floor((t - 2.0) / 0.085) + 2, 2, TABS.length);
+    browser(t, { tabs: TABS.slice(0, n), active: n - 1, url: TABS[n - 1].includes('.') ? TABS[n - 1] : 'search: ' + TABS[n - 1],
+      content: (x, y, w, h) => videoGrid(x, y, w, h, n) });
+    cap('me: just checking\none thing', t, 2.02);
+    const s = pop(t, 2.3, 0.2);
+    if (s > 0) scaled(s, 900, 1330, () => { rr(800, 1290, 200, 80, 40, C.error); text(`${n} tabs`, 900, 1330, 36, C.white, 900); });
+  }],
+  // 3. Time skip
+  [3.7, 4.6, (t) => {
+    g.fillStyle = C.dark; g.fillRect(0, 0, W, H);
+    const s = pop(t, 3.72, 0.22);
+    scaled(s, W / 2, 900, () => { text('2 hours later', W / 2, 870, 88, C.white, 900); text('essay: 1 sentence', W / 2, 960, 40, C.sage, 800); });
+  }],
+  // 4. Buddy checks in
+  [4.6, 6.9, (t) => {
+    bg();
+    browser(t, { tabs: TABS, active: 17, url: 'youtube.com/shorts', content: (x, y, w, h) => videoGrid(x, y, w, h, 3) });
+    dim(t, 4.62);
+    checkInCard(t, 4.68, 0);
+    cap('Focus Buddy:', t, 4.62);
+  }],
+  // 5. Honesty
+  [6.9, 8.3, (t) => {
+    bg();
+    browser(t, { tabs: TABS, active: 17, url: 'youtube.com/shorts', content: (x, y, w, h) => videoGrid(x, y, w, h, 3) });
+    dim(t, -1);
+    const answered = t >= 7.55;
+    checkInCard(t, -1, answered ? 2 : 0, prog(t, 7.5, 7.62));
+    const k = inOut(prog(t, 6.95, 7.45));
+    pointer(lerp(980, 700, k), lerp(1500, 1180, k), t >= 7.5 && t < 7.62 ? 1 : 0);
+    cap('me, being honest:', t, 6.92);
+  }],
+  // 6. One quick look
+  [8.3, 10.1, (t) => {
+    bg();
+    const url = 'reddit.com'.slice(0, Math.round(10 * prog(t, 8.45, 8.95)));
+    const blocked = t >= 9.15;
+    const [sx, sy] = shake(t, 9.15, 0.35, 22);
     g.save(); g.translate(sx, sy);
-    drawBuddy(W / 2, 1180, 560, 3.2 - 2.2 * outBack(prog(t, 0.08, 0.45)), true);
-    if (t < 0.7) caption('HEY!', t, 0.1, 420, 300, C.paper3);
-    else { caption('STILL ON', t, 0.7, 330, 170, C.paper3); caption('TASK?!', t, 0.82, 520, 220, C.paper3); }
+    browser(t, { tabs: TABS.slice(0, 1).concat(['new tab']), active: 1, url, caret: !blocked,
+      content: (x, y, w, h) => (blocked ? blockedPage(t, x, y, w, h) : (g.fillStyle = C.white, g.fillRect(x, y, w, h))) });
     g.restore();
+    if (blocked) stamp(t, 9.15);
+    cap('me: one quick look', t, 8.32);
   }],
-  // The problem.
-  [1.7, 3.5, (t) => {
-    g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
-    caption('Opened YouTube.', t, 1.75, 420, 110);
-    browserBar(typed('youtube.com', t, 1.75, 2.3), t, 760);
-    const [sx, sy] = shake(t, 2.55, 0.35, 30);
-    g.save(); g.translate(sx, sy);
-    caption('AGAIN?', t, 2.55, 1260, 260, C.error);
-    text('tab #47 today', W / 2, 1480, 64, C.sageDeep, 800);
-    g.restore();
-  }],
-  // Meet Focus Buddy.
-  [3.5, 4.2, (t) => {
-    g.fillStyle = C.forest; g.fillRect(0, 0, W, H);
-    const x = W / 2 + (1 - outCubic(prog(t, 3.5, 3.75))) * 900;
-    text('meet', x, 700, 90, C.sage, 800);
-    text('Focus Buddy', x, 860, 150, C.paper3);
-    drawBuddy(W / 2, 1260, 460, pop(t, 3.62, 0.4), true);
-  }],
-  // Random check-ins.
-  [4.2, 6.8, (t) => {
-    g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
-    caption('Random check-ins.', t, 4.25, 300, 104);
-    caption('You never know when.', t, 4.7, 430, 74, C.sageDeep);
-    if (t < 5.1) {
-      const left = Math.max(0, 1 - (t - 4.2) / 0.9);
-      const secs = Math.floor(left * 217) + 3;
-      text(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, W / 2, 1050, 300, C.ink);
-      text('next check-in in', W / 2, 840, 60, C.sageDeep, 800);
-    } else {
-      const s = pop(t, 5.1, 0.4);
-      const [sx, sy] = shake(t, 5.1, 0.3, 18);
-      g.save(); g.translate(sx, sy);
-      scaled(s, W / 2, 1100, () => {
-        rr(110, 760, 860, 680, 60, C.paper3, C.ink, 8);
-        drawBuddy(W / 2, 900, 200);
-        text('Still on task?', W / 2, 1090, 100, C.ink);
-        const press = t > 6.05 && t < 6.25 ? 1 : 0;
-        button('On task', 170, 1220, 350, 140, true, press);
-        button('Drifted', 560, 1220, 350, 140, false);
-      });
-      // A tap on "On task".
-      if (t > 5.75 && t < 6.5) {
-        const a = prog(t, 5.75, 6.05);
-        g.fillStyle = 'rgba(38,58,46,0.35)';
-        g.beginPath(); g.arc(345 + (1 - a) * 200, 1290 + (1 - a) * 300, 46, 0, Math.PI * 2); g.fill();
-      }
-      g.restore();
+  // 7. Try to quit
+  [10.1, 11.9, (t) => {
+    bg();
+    const locked = t >= 10.7;
+    const [sx, sy] = shake(t, 10.7, 0.35, 16);
+    g.save(); g.translate(sx, sy); popup(t, locked); g.restore();
+    const k = inOut(prog(t, 10.15, 10.6));
+    pointer(lerp(960, 700, k), lerp(1480, 1135, k), t >= 10.6 && t < 10.72 ? 1 : 0);
+    cap('me: fine, I quit', t, 10.12);
+    if (locked) {
+      const s = pop(t, 10.85, 0.3);
+      if (s > 0) scaled(s, 300, 1330, () => { drawBuddy(250, 1360, 170, 1, 0.8); bubble('nice try', 420, 1290, t); });
     }
   }],
-  // Blocked.
-  [6.8, 8.8, (t) => {
-    g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
-    caption('Sneaky tab?', t, 6.85, 380, 110);
-    browserBar(typed('reddit.com', t, 6.9, 7.6), t, 760);
-    if (t > 7.8) {
-      const s = 2.4 - 1.4 * outBack(prog(t, 7.8, 8.05));
-      const [sx, sy] = shake(t, 7.95, 0.3, 30);
-      g.save(); g.translate(W / 2 + sx, 1250 + sy); g.rotate(-0.16); g.scale(s, s);
-      rr(-330, -115, 660, 230, 30, null, C.error, 16);
-      text('BLOCKED', 0, 8, 140, C.error);
-      g.restore();
-      caption('Nice try.', t, 8.15, 1600, 110, C.sageDeep);
-    }
+  // 8. Payoff
+  [11.9, 13.6, (t) => {
+    bg();
+    statsCard(t);
+    cap('end of the day:', t, 11.92);
   }],
-  // Locked in.
-  [8.8, 10.8, (t) => {
-    g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
-    g.fillStyle = C.forest; g.fillRect(0, 0, W, 24);
-    text('Deep Focus session', W / 2, 330, 70, C.sageDeep, 800);
-    const secs = 299 - Math.floor((t - 8.8) * 3);
-    text(`4:${String(secs % 60).padStart(2, '0')}`, W / 2, 560, 300, C.ink);
-    const [sx, sy] = shake(t, 9.45, 0.45, 34);
-    g.save(); g.translate(sx, sy);
-    button('Pause', 120, 820, 400, 160, false);
-    button('Stop', 560, 820, 400, 160, false, t > 9.3 && t < 9.5 ? 1 : 0);
-    g.restore();
-    if (t > 9.45) {
-      const s = pop(t, 9.45, 0.35);
-      scaled(s, W / 2, 1200, () => {
-        rr(110, 1090, 860, 220, 50, C.forest);
-        text('Locked for 5 more min', W / 2, 1200, 74, C.paper3);
-      });
-      caption('No quitting.', t, 9.8, 1530, 130);
-    }
-  }],
-  // Stats.
-  [10.8, 12.6, (t) => {
-    g.fillStyle = C.sageDeep; g.fillRect(0, 0, W, H);
-    const n = Math.round(83 * outCubic(prog(t, 10.9, 11.9)));
-    const s = t > 11.9 ? pop(t, 11.9, 0.3) : 1;
-    scaled(s, W / 2, 860, () => text(`${n}%`, W / 2, 860, 380, C.paper3));
-    text('on task', W / 2, 1140, 120, C.paper);
-    caption('Watch yourself get better.', t, 11.95, 1420, 74, C.paper);
-  }],
-  // End card.
-  [12.6, 15, (t) => {
-    g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
-    drawBuddy(W / 2, 700 + Math.sin(t * 6) * 14, 560, pop(t, 12.65, 0.45));
-    caption('Focus Buddy', t, 12.9, 1180, 150);
-    caption('Free for Chrome', t, 13.25, 1360, 90, C.sageDeep);
-    if (t > 13.6) {
-      const s = pop(t, 13.6, 0.4);
-      scaled(s, W / 2, 1600, () => {
-        rr(240, 1520, 600, 160, 80, C.sageDeep);
-        text('Add it now', W / 2, 1600, 70, C.paper3);
-      });
-    }
+  // 9. End card
+  [13.6, DURATION, (t) => {
+    bg();
+    const s = pop(t, 13.62, 0.4);
+    const bob = Math.sin(t * 5) * 6;
+    drawBuddy(W / 2, 740 + bob, 340, s, 0.5 + 0.5 * Math.abs(Math.sin(t * 4)));
+    const s2 = pop(t, 13.85, 0.3);
+    scaled(s2, W / 2, 1010, () => text('Focus Buddy', W / 2, 1010, 110, C.ink, 900));
+    const s3 = pop(t, 14.05, 0.3);
+    scaled(s3, W / 2, 1095, () => text('the buddy that keeps you on task', W / 2, 1095, 42, C.soft, 800));
+    const s4 = pop(t, 14.3, 0.35);
+    scaled(s4, W / 2, 1240, () => { shadow(() => rr(W / 2 - 330, 1195, 660, 90, 45, C.sageDeep)); text('Free on the Chrome Web Store', W / 2, 1240, 38, C.white, 900); });
   }],
 ];
 
-function draw(t) {
-  for (const [a, b, fn] of scenes) if (t >= a && t < b) { fn(t); return; }
-  scenes[scenes.length - 1][2](Math.min(t, DURATION - 0.001));
+function bg() {
+  g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(132,160,144,0.10)';
+  g.beginPath(); g.arc(120, 1700, 360, 0, 7); g.fill();
+  g.beginPath(); g.arc(1000, 220, 300, 0, 7); g.fill();
+}
+function dim(t, at) {
+  g.fillStyle = `rgba(18,24,21,${0.45 * (at < 0 ? 1 : prog(t, at, at + 0.15))})`;
+  g.fillRect(0, 0, W, H);
+}
+// answer: 0 none, 2 drifted chosen. press: 0..1 button press depth.
+function checkInCard(t, at, answer, press = 0) {
+  const s = at < 0 ? 1 : pop(t, at, 0.35);
+  if (s <= 0) return;
+  const x = 170, y = 820, w = 740, h = 430;
+  scaled(s, W / 2, y + h / 2, () => {
+    shadow(() => rr(x, y, w, h, 40, C.white), 60, 20);
+    const ring = 0.4 + 0.6 * Math.abs(Math.sin(t * 9));
+    drawBuddy(W / 2, y - 10, 190, 1, answer ? 0 : ring);
+    if (!answer) {
+      text('Still on task?', W / 2, y + 160, 60, C.ink, 900);
+      text('20 min in. Be honest.', W / 2, y + 225, 32, C.soft, 800);
+      rr(x + 50, y + 290, 305, 96, 48, C.sageDeep); text('On task', x + 202, y + 338, 36, C.white, 900);
+      const dy = press * 6;
+      rr(x + 385, y + 290 + dy, 305, 96, 48, C.white, C.ink, 4); text('Drifted', x + 537, y + 338 + dy, 36, C.ink, 900);
+    } else {
+      const s2 = pop(t, 7.6, 0.3);
+      scaled(s2, W / 2, y + 230, () => {
+        text('Back to it.', W / 2, y + 200, 64, C.ink, 900);
+        text('Closing the distraction for you.', W / 2, y + 275, 32, C.soft, 800);
+      });
+    }
+  });
+}
+function blockedPage(t, x, y, w, h) {
+  g.fillStyle = C.paper; g.fillRect(x, y, w, h);
+  lockIcon(x + w / 2, y + 170, 1.3, C.sageDeep);
+  text('reddit.com is blocked', x + w / 2, y + 310, 44, C.ink, 900);
+  text('Your session ends in 18 min.', x + w / 2, y + 370, 30, C.soft, 800);
+}
+function stamp(t, at) {
+  const k = prog(t, at, at + 0.18), s = lerp(2.4, 1, outCubic(k));
+  g.save(); g.globalAlpha = clamp(k * 3);
+  g.translate(W / 2, 1180); g.rotate(-0.16); g.scale(s, s);
+  rr(-250, -70, 500, 140, 24, null, C.error, 10);
+  text('BLOCKED', 0, 4, 96, C.error, 900);
+  g.restore();
+}
+function lockIcon(cx, cy, s, color) {
+  g.save(); g.translate(cx, cy); g.scale(s, s);
+  g.lineWidth = 12; g.strokeStyle = color; g.beginPath(); g.arc(0, -30, 32, Math.PI, 0); g.lineTo(32, 0); g.moveTo(-32, 0); g.lineTo(-32, -30); g.stroke();
+  rr(-52, -6, 104, 80, 16, color);
+  g.fillStyle = C.white; g.beginPath(); g.arc(0, 26, 10, 0, 7); g.fill();
+  g.restore();
+}
+// The extension popup, mid-session.
+function popup(t, locked) {
+  const x = 220, y = 600, w = 640, h = 640;
+  shadow(() => rr(x, y, w, h, 40, C.white), 60, 20);
+  drawBuddy(x + 90, y + 80, 80, 1, 0);
+  text('Focus Buddy', x + 150, y + 80, 36, C.ink, 900, 'left');
+  rr(x + w - 210, y + 55, 170, 50, 25, C.well); text('Deep Focus', x + w - 125, y + 80, 24, C.sageDeep, 900);
+  const left = Math.max(0, 18 * 60 + 42 - Math.floor((t - 10.1) * 1));
+  text(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, x + w / 2, y + 260, 150, C.ink, 900);
+  text('left in this session', x + w / 2, y + 355, 32, C.soft, 800);
+  if (!locked) {
+    rr(x + 50, y + 470, 255, 100, 50, C.white, C.ink, 4); text('Pause', x + 177, y + 520, 38, C.ink, 900);
+    rr(x + 335, y + 470, 255, 100, 50, C.error); text('Stop', x + 462, y + 520, 38, C.white, 900);
+  } else {
+    rr(x + 50, y + 470, 540, 100, 50, C.well);
+    lockIcon(x + 135, y + 515, 0.42, C.sageDeep);
+    text('Locked: no quitting', x + 345, y + 520, 38, C.sageDeep, 900);
+  }
+}
+function bubble(str, x, y, t) {
+  g.font = font(44, 900); const w = g.measureText(str).width + 60;
+  shadow(() => {
+    rr(x, y - 45, w, 90, 45, C.white);
+    g.beginPath(); g.moveTo(x + 20, y + 20); g.lineTo(x - 18, y + 50); g.lineTo(x + 50, y + 34); g.fillStyle = C.white; g.fill();
+  }, 24, 8);
+  text(str, x + w / 2, y, 44, C.ink, 900);
+}
+function statsCard(t) {
+  const x = 170, y = 560, w = 740, h = 760;
+  const s = pop(t, 11.95, 0.3);
+  scaled(s, W / 2, y + h / 2, () => {
+    shadow(() => rr(x, y, w, h, 40, C.white), 60, 20);
+    const k = outCubic(prog(t, 12.05, 12.9)), pct = Math.round(83 * k);
+    const cx = W / 2, cy = y + 260, r = 170;
+    g.lineWidth = 34; g.lineCap = 'round';
+    g.strokeStyle = C.well; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
+    g.strokeStyle = C.sageDeep; g.beginPath(); g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * 0.83 * k); g.stroke();
+    text(`${pct}%`, cx, cy, 110, C.ink, 900);
+    text('on task today', cx, y + 510, 48, C.ink, 900);
+    text('Essay: done.', cx, y + 580, 36, C.soft, 800);
+    if (t > 12.95) { const s2 = pop(t, 12.95, 0.3); scaled(s2, cx, y + 670, () => { rr(cx - 180, y + 635, 360, 70, 35, C.well); text('3 check-ins, all honest', cx, y + 670, 26, C.sageDeep, 900); }); }
+  });
 }
 
-// ---------- sound: everything synthesized ----------
-// Each voice line starts at its own time; the music ducks under it.
-const VOICE = [null, 1.8, 0.12, 4.3, 7.85, 9.5, 12.8]; // index = clip number
+function draw(t) {
+  let i = scenes.findIndex(([a, b]) => t >= a && t < b);
+  if (i < 0) i = scenes.length - 1;
+  const [a, , fn] = scenes[i];
+  // A quick settle at every cut keeps the pace without filling the frame.
+  const punch = 1 + 0.035 * (1 - outCubic(prog(t, a, a + 0.22)));
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  scaled(punch, W / 2, H / 2, () => fn(Math.min(t, DURATION - 0.001)));
+  if (document.getElementById('safe').checked) {
+    g.strokeStyle = 'rgba(255,0,0,0.6)'; g.lineWidth = 3; g.strokeRect(90, 250, 870, 1230);
+  }
+}
+
+// ---------- sound ----------
+// Voice clip i plays at VOICE[i] seconds; the music ducks under it. Lines in voice/LINES.txt.
+const VOICE = [null, 4.72, 7.62, 9.2, 10.85, 12.95, 13.7];
 let voiceBuffers = {};
 
 function noiseBuffer(ctx, seconds) {
-  const b = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate);
-  const d = b.getChannelData(0);
+  const b = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   return b;
 }
-function env(ctx, node, at, attack, hold, release, peak) {
+function env(node, at, attack, hold, release, peak) {
   node.gain.setValueAtTime(0, at);
   node.gain.linearRampToValueAtTime(peak, at + attack);
   node.gain.setValueAtTime(peak, at + attack + hold);
@@ -247,125 +427,129 @@ function osc(ctx, out, type, f0, f1, at, dur, peak) {
   const o = ctx.createOscillator(), v = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, at);
   if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, at + dur);
-  env(ctx, v, at, 0.005, 0, dur, peak);
+  env(v, at, 0.005, 0, dur, peak);
   o.connect(v).connect(out); o.start(at); o.stop(at + dur + 0.05);
 }
-function noise(ctx, out, noiseBuf, at, dur, peak, filterType, f0, f1, q = 1) {
+function noise(ctx, out, nb, at, dur, peak, type, f0, f1, q = 1) {
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), v = ctx.createGain();
-  s.buffer = noiseBuf; f.type = filterType; f.Q.value = q;
+  s.buffer = nb; f.type = type; f.Q.value = q;
   f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + dur);
-  env(ctx, v, at, 0.005, 0, dur, peak);
+  env(v, at, 0.005, 0, dur, peak);
   s.connect(f).connect(v).connect(out); s.start(at); s.stop(at + dur + 0.05);
 }
 const sfx = {
-  slam: (c, o, n, at) => { osc(c, o, 'sine', 120, 38, at, 0.45, 1.0); noise(c, o, n, at, 0.25, 0.8, 'lowpass', 2400, 300); },
-  whoosh: (c, o, n, at, dur = 0.4) => noise(c, o, n, at, dur, 0.45, 'bandpass', 400, 4000, 0.8),
-  scratch: (c, o, n, at) => { for (let i = 0; i < 3; i++) noise(c, o, n, at + i * 0.07, 0.07, 0.5, 'bandpass', 3000 - i * 700, 900, 3); },
-  tick: (c, o, n, at) => osc(c, o, 'square', 1800, 1800, at, 0.03, 0.12),
-  chime: (c, o, n, at) => { [880, 1320, 1760].forEach((f, i) => osc(c, o, 'sine', f, f, at + i * 0.08, 0.9, 0.3)); },
-  pop: (c, o, n, at) => osc(c, o, 'sine', 600, 1300, at, 0.09, 0.5),
-  thud: (c, o, n, at) => { osc(c, o, 'sine', 90, 45, at, 0.35, 1.0); noise(c, o, n, at, 0.12, 0.6, 'lowpass', 900, 200); },
-  buzz: (c, o, n, at) => osc(c, o, 'sawtooth', 110, 100, at, 0.4, 0.35),
+  slam: (c, o, n, at) => { osc(c, o, 'sine', 130, 38, at, 0.5, 1.0); noise(c, o, n, at, 0.3, 0.8, 'lowpass', 2600, 250); },
+  whoosh: (c, o, n, at, dur = 0.3) => noise(c, o, n, at, dur, 0.4, 'bandpass', 350, 4500, 0.8),
+  scratch: (c, o, n, at) => { for (let i = 0; i < 4; i++) noise(c, o, n, at + i * 0.06, 0.06, 0.55, 'bandpass', 3200 - i * 600, 800, 3); },
+  tick: (c, o, n, at, f = 1800) => osc(c, o, 'square', f, f, at, 0.025, 0.1),
+  blip: (c, o, n, at, f) => osc(c, o, 'triangle', f, f * 1.5, at, 0.06, 0.28),
+  chime: (c, o, n, at) => [880, 1320, 1760].forEach((f, i) => osc(c, o, 'sine', f, f, at + i * 0.07, 0.8, 0.28)),
+  pop: (c, o, n, at) => osc(c, o, 'sine', 500, 1300, at, 0.08, 0.5),
+  click: (c, o, n, at) => { osc(c, o, 'square', 2400, 2400, at, 0.015, 0.25); noise(c, o, n, at, 0.03, 0.3, 'highpass', 3000, 5000); },
+  thud: (c, o, n, at) => { osc(c, o, 'sine', 95, 42, at, 0.4, 1.0); noise(c, o, n, at, 0.12, 0.6, 'lowpass', 900, 200); },
+  buzz: (c, o, n, at, dur = 0.35) => { osc(c, o, 'sawtooth', 98, 92, at, dur, 0.32); osc(c, o, 'square', 147, 140, at, dur, 0.12); },
   ding: (c, o, n, at) => { osc(c, o, 'triangle', 1568, 1568, at, 0.7, 0.45); osc(c, o, 'sine', 2093, 2093, at + 0.06, 0.6, 0.25); },
-  riser: (c, o, n, at, dur) => noise(c, o, n, at, dur, 0.3, 'highpass', 300, 6000, 0.7),
+  riser: (c, o, n, at, dur) => noise(c, o, n, at, dur, 0.28, 'highpass', 300, 7000, 0.7),
+  sad: (c, o, n, at) => [392, 370, 349, 311].forEach((f, i) => osc(c, o, 'triangle', f, f * (i === 3 ? 0.94 : 1), at + i * 0.16, i === 3 ? 0.5 : 0.15, 0.25)),
+  type: (c, o, n, at) => noise(c, o, n, at, 0.025, 0.25, 'bandpass', 2500, 2000, 2),
 };
 
-// A fast original beat (150 bpm): kick, clap and hats, with a bass hit on each bar.
+// Original 150 bpm groove: kick, clap, hats, a bouncy bass.
 function beat(ctx, out, n, from, to) {
-  const step = 60 / 150 / 2; // eighth notes
+  const step = 60 / 150 / 2, bass = [55, 55, 82.4, 55, 73.4, 55, 82.4, 98];
   let i = 0;
   for (let at = from; at < to; at += step, i++) {
-    const beatInBar = i % 8;
-    if (beatInBar % 2 === 0) osc(ctx, out, 'sine', 150, 45, at, 0.22, 0.9); // kick
-    if (beatInBar === 2 || beatInBar === 6) noise(ctx, out, n, at, 0.14, 0.45, 'bandpass', 1800, 1200, 1.2); // clap
-    noise(ctx, out, n, at, 0.04, 0.12, 'highpass', 8000, 9000); // hat
-    if (beatInBar === 0) osc(ctx, out, 'sawtooth', 55, 55, at, step * 3, 0.18); // bass
+    const b = i % 8;
+    if (b % 2 === 0) osc(ctx, out, 'sine', 150, 45, at, 0.2, 0.85);
+    if (b === 2 || b === 6) noise(ctx, out, n, at, 0.13, 0.42, 'bandpass', 1800, 1200, 1.2);
+    noise(ctx, out, n, at, 0.035, b % 2 ? 0.12 : 0.07, 'highpass', 8000, 9000);
+    osc(ctx, out, 'sawtooth', bass[b], bass[b], at, step * 0.8, 0.12);
   }
 }
 
 function schedule(ctx, master) {
-  const n = noiseBuffer(ctx, 2);
-  const T = ctx.currentTime + 0.15;
-  const music = ctx.createGain(); music.gain.value = 0.55; music.connect(master);
+  const n = noiseBuffer(ctx, 2), T = ctx.currentTime + 0.15;
+  const music = ctx.createGain(); music.gain.value = 0.5; music.connect(master);
   const fx = ctx.createGain(); fx.gain.value = 0.9; fx.connect(master);
-  const voice = ctx.createGain(); voice.gain.value = 1.0; voice.connect(master);
+  const voice = ctx.createGain(); voice.connect(master);
+  const at = (s) => T + s;
 
-  // Hook and problem
-  sfx.slam(ctx, fx, n, T + 0.08);
-  sfx.whoosh(ctx, fx, n, T + 0.65, 0.25);
-  sfx.whoosh(ctx, fx, n, T + 1.68, 0.3);
-  for (let k = 0; k < 11; k++) sfx.tick(ctx, fx, n, T + 1.75 + k * 0.05);
-  sfx.scratch(ctx, fx, n, T + 2.5);
-  sfx.thud(ctx, fx, n, T + 2.55);
-  // Meet
-  sfx.riser(ctx, fx, n, T + 3.0, 0.5);
-  sfx.whoosh(ctx, fx, n, T + 3.5, 0.35);
-  sfx.pop(ctx, fx, n, T + 3.62);
-  // Check-ins
-  for (let k = 0; k < 9; k++) sfx.tick(ctx, fx, n, T + 4.25 + k * 0.1);
-  sfx.chime(ctx, fx, n, T + 5.1);
-  sfx.pop(ctx, fx, n, T + 6.05);
-  // Blocked
-  sfx.whoosh(ctx, fx, n, T + 6.8, 0.3);
-  for (let k = 0; k < 10; k++) sfx.tick(ctx, fx, n, T + 6.9 + k * 0.07);
-  sfx.thud(ctx, fx, n, T + 7.8);
-  sfx.buzz(ctx, fx, n, T + 7.85);
-  // Locked
-  sfx.whoosh(ctx, fx, n, T + 8.8, 0.3);
-  sfx.pop(ctx, fx, n, T + 9.32);
-  sfx.buzz(ctx, fx, n, T + 9.45);
-  sfx.thud(ctx, fx, n, T + 9.45);
-  // Stats
-  sfx.whoosh(ctx, fx, n, T + 10.8, 0.3);
-  for (let k = 0; k < 16; k++) sfx.tick(ctx, fx, n, T + 10.9 + k * 0.0625);
-  sfx.ding(ctx, fx, n, T + 11.9);
-  // End
-  sfx.riser(ctx, fx, n, T + 12.1, 0.5);
-  sfx.slam(ctx, fx, n, T + 12.65);
-  sfx.chime(ctx, fx, n, T + 13.6);
+  // 1. Setup: pop on the caption, keyboard taps
+  sfx.pop(ctx, fx, n, at(0.05));
+  for (let k = 0; k < 9; k++) sfx.type(ctx, fx, n, at(0.5 + k * 0.09));
+  // 2. Tabs multiply: rising blips, one per tab
+  sfx.whoosh(ctx, fx, n, at(1.95));
+  sfx.pop(ctx, fx, n, at(2.02));
+  for (let k = 0; k < 17; k++) sfx.blip(ctx, fx, n, at(2.0 + k * 0.085), 500 * 2 ** (k / 12));
+  // 3. Time skip: record scratch into silence, sad trombone-ish
+  sfx.scratch(ctx, fx, n, at(3.68));
+  sfx.sad(ctx, fx, n, at(3.85));
+  // 4. Buddy slams in
+  sfx.slam(ctx, fx, n, at(4.62));
+  sfx.chime(ctx, fx, n, at(4.75));
+  // 5. Honesty: click Drifted
+  sfx.whoosh(ctx, fx, n, at(6.92), 0.25);
+  sfx.click(ctx, fx, n, at(7.52));
+  sfx.ding(ctx, fx, n, at(7.62));
+  // 6. Blocked
+  sfx.pop(ctx, fx, n, at(8.32));
+  for (let k = 0; k < 10; k++) sfx.type(ctx, fx, n, at(8.45 + k * 0.05));
+  sfx.click(ctx, fx, n, at(9.05));
+  sfx.thud(ctx, fx, n, at(9.15));
+  sfx.buzz(ctx, fx, n, at(9.15));
+  // 7. Locked
+  sfx.pop(ctx, fx, n, at(10.12));
+  sfx.click(ctx, fx, n, at(10.62));
+  sfx.thud(ctx, fx, n, at(10.7));
+  sfx.buzz(ctx, fx, n, at(10.7), 0.25);
+  sfx.pop(ctx, fx, n, at(10.85));
+  // 8. Payoff
+  sfx.whoosh(ctx, fx, n, at(11.9));
+  for (let k = 0; k < 14; k++) sfx.tick(ctx, fx, n, at(12.05 + k * 0.06), 1400 + k * 60);
+  sfx.ding(ctx, fx, n, at(12.95));
+  // 9. End card
+  sfx.riser(ctx, fx, n, at(13.1), 0.5);
+  sfx.slam(ctx, fx, n, at(13.62));
+  sfx.chime(ctx, fx, n, at(14.3));
 
-  // Music: silent hook for impact, then the beat until the end card settles.
-  beat(ctx, music, n, T + 0.55, T + 14.2);
+  // Music: hook, cut at the time skip, back on the slam, out before the end.
+  beat(ctx, music, n, at(0.0), at(3.68));
+  beat(ctx, music, n, at(4.62), at(15.2));
 
-  // Voice clips, with the music ducked underneath.
   for (let i = 1; i <= 6; i++) {
     const buf = voiceBuffers[i];
     if (!buf) continue;
-    const at = T + VOICE[i];
-    const s = ctx.createBufferSource(); s.buffer = buf; s.connect(voice); s.start(at);
-    music.gain.setValueAtTime(0.55, at - 0.02);
-    music.gain.linearRampToValueAtTime(0.22, at + 0.05);
-    music.gain.setValueAtTime(0.22, at + buf.duration);
-    music.gain.linearRampToValueAtTime(0.55, at + buf.duration + 0.15);
+    const v = at(VOICE[i]);
+    const s = ctx.createBufferSource(); s.buffer = buf; s.connect(voice); s.start(v);
+    music.gain.setValueAtTime(0.5, v - 0.02);
+    music.gain.linearRampToValueAtTime(0.2, v + 0.05);
+    music.gain.setValueAtTime(0.2, v + buf.duration);
+    music.gain.linearRampToValueAtTime(0.5, v + buf.duration + 0.15);
   }
   return T;
 }
 
 async function loadVoices(ctx) {
   const found = [];
-  for (let i = 1; i <= 6; i++) {
-    for (const ext of ['mp3', 'wav', 'm4a']) {
-      try {
-        const r = await fetch(`voice/${i}.${ext}`);
-        if (!r.ok) continue;
-        voiceBuffers[i] = await ctx.decodeAudioData(await r.arrayBuffer());
-        found.push(`${i}.${ext} (${voiceBuffers[i].duration.toFixed(1)}s)`);
-        break;
-      } catch { /* missing clip: the caption carries the line */ }
-    }
+  for (let i = 1; i <= 6; i++) for (const ext of ['mp3', 'wav', 'm4a']) {
+    try {
+      const r = await fetch(`voice/${i}.${ext}`);
+      if (!r.ok) continue;
+      voiceBuffers[i] = await ctx.decodeAudioData(await r.arrayBuffer());
+      found.push(`${i}.${ext} (${voiceBuffers[i].duration.toFixed(1)}s)`);
+      break;
+    } catch { /* missing clip: the caption carries the line */ }
   }
   document.getElementById('status').textContent = found.length
     ? `Voice clips: ${found.join(', ')}`
-    : 'Voice clips: none yet (captions only). Put 1.mp3 to 6.mp3 in voice/.';
+    : 'Voice clips: none yet. Put 1.mp3 to 6.mp3 in voice/ (lines in voice/LINES.txt).';
 }
 
-// ---------- playback and recording ----------
 async function run(record) {
   await document.fonts.ready;
   const ctx = new AudioContext({ sampleRate: 48000 });
   await loadVoices(ctx);
   const master = ctx.createGain();
-  // A gentle limiter keeps the stacked hits from clipping.
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -10; comp.ratio.value = 8; comp.attack.value = 0.003; comp.release.value = 0.1;
   master.connect(comp).connect(ctx.destination);
@@ -377,7 +561,7 @@ async function run(record) {
     const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
     mime = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
       .find((m) => MediaRecorder.isTypeSupported(m));
-    rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12_000_000, audioBitsPerSecond: 192_000 });
+    rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 16_000_000, audioBitsPerSecond: 192_000 });
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.start();
   }
@@ -393,7 +577,7 @@ async function run(record) {
         const blob = new Blob(chunks, { type: mime });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `focus-buddy-reel.${mime.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
+        a.download = `focus-buddy-reel-v2.${mime.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
         a.click();
         document.getElementById('status').textContent += ` Saved ${a.download} (${(blob.size / 1e6).toFixed(1)} MB).`;
         ctx.close();
@@ -407,10 +591,11 @@ async function run(record) {
 
 document.getElementById('play').onclick = () => run(false);
 document.getElementById('record').onclick = () => run(true);
+document.getElementById('safe').onchange = () => draw(freeze ? parseFloat(freeze) : 0.5);
 
 // ?t=5.4 freezes one frame, for checking the layout.
 const freeze = new URLSearchParams(location.search).get('t');
-document.fonts.ready.then(() => buddy.decode()).then(() => draw(freeze ? parseFloat(freeze) : 0.5));
+Promise.all([document.fonts.ready, logo.decode()]).then(() => { cutBuddy(); draw(freeze ? parseFloat(freeze) : 1.2); });
 </script>
 </body>
 </html>

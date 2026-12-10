@@ -1,0 +1,9 @@
+Focus Buddy reel v2: voice lines (ElevenLabs, one upbeat friendly voice, quick delivery).
+Save each as voice/<n>.mp3. Keep each under the length shown or it runs into the next beat.
+
+1.mp3  (at 4.7s, max 1.6s)  "Hey! Still on task?"
+2.mp3  (at 7.6s, max 0.8s)  "Back to it."
+3.mp3  (at 9.2s, max 0.8s)  "Nope."
+4.mp3  (at 10.85s, max 0.9s) "Nice try."
+5.mp3  (at 12.95s, max 0.7s) "Look at you go!"
+6.mp3  (at 13.7s, max 2.0s)  "Focus Buddy. Free on Chrome."
