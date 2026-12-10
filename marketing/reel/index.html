@@ -21,13 +21,13 @@
     <button id="play">Play</button>
     <button id="record">Record video</button>
     <label><input type="checkbox" id="safe" /> Show safe area</label>
-    <p id="status">Voice clips: checking voice/1 to voice/6</p>
+    <p id="status">Voice clips: checking voice/1 to voice/9</p>
   </div>
 </div>
 <script>
-// Focus Buddy reel v2: a 16 s POV skit, 1080x1920. Drawn and scored in the browser.
+// Focus Buddy reel v2: a 28 s narrated POV skit, 1080x1920. Drawn and scored in the browser.
 // Content stays inside the Reels/TikTok safe area (x 90-960, y 250-1480) at phone-native sizes.
-const W = 1080, H = 1920, DURATION = 16;
+const W = 1080, H = 1920, DURATION = 28;
 const C = {
   paper: '#e9f0e9', white: '#ffffff', ink: '#1f2f25', soft: '#5d7264', sage: '#84a090',
   sageDeep: '#4e6b58', well: '#dbe6dc', rule: '#c9d6cb', error: '#c0392b', dark: '#121815',
@@ -206,94 +206,109 @@ const TABS = ['Essay: due tomorrow', 'youtube.com', 'reddit.com', 'how do octopu
   'why am i like this', 'youtube.com', 'reddit.com', 'news', 'youtube.com', 'shorts'];
 const scenes = [
   // 1. The setup
-  [0, 2.0, (t) => {
+  [0, 2.3, (t) => {
     bg();
     browser(t, { tabs: TABS.slice(0, 1), url: 'docs: essay', content: (x, y, w, h) =>
-      docPage(t, x, y, w, h, 'The main reason is'.slice(0, Math.round(18 * prog(t, 0.5, 1.3))), true) });
+      docPage(t, x, y, w, h, 'The main reason is'.slice(0, Math.round(18 * prog(t, 0.4, 1.4))), true) });
     cap('POV: you finally sit\ndown to work', t, 0.05);
   }],
-  // 2. Tabs multiply
-  [2.0, 3.7, (t) => {
+  // 2. "one video" adds one tab; "seventeen tabs" makes them explode
+  [2.3, 5.6, (t) => {
     bg();
-    const n = clamp(Math.floor((t - 2.0) / 0.085) + 2, 2, TABS.length);
+    const n = t < 3.5 ? 2 : clamp(Math.floor((t - 3.5) / 0.08) + 3, 3, 17);
     browser(t, { tabs: TABS.slice(0, n), active: n - 1, url: TABS[n - 1].includes('.') ? TABS[n - 1] : 'search: ' + TABS[n - 1],
       content: (x, y, w, h) => videoGrid(x, y, w, h, n) });
-    cap('me: just checking\none thing', t, 2.02);
-    const s = pop(t, 2.3, 0.2);
+    cap('me: just checking\none thing', t, 2.32);
+    const s = pop(t, 3.9, 0.2);
     if (s > 0) scaled(s, 900, 1330, () => { rr(800, 1290, 200, 80, 40, C.error); text(`${n} tabs`, 900, 1330, 36, C.white, 900); });
   }],
   // 3. Time skip
-  [3.7, 4.6, (t) => {
+  [5.6, 8.1, (t) => {
     g.fillStyle = C.dark; g.fillRect(0, 0, W, H);
-    const s = pop(t, 3.72, 0.22);
-    scaled(s, W / 2, 900, () => { text('2 hours later', W / 2, 870, 88, C.white, 900); text('essay: 1 sentence', W / 2, 960, 40, C.sage, 800); });
+    scaled(pop(t, 5.62, 0.22), W / 2, 870, () => text('2 hours later', W / 2, 870, 88, C.white, 900));
+    const s2 = pop(t, 6.85, 0.25);
+    if (s2 > 0) scaled(s2, W / 2, 960, () => text('essay: 1 sentence', W / 2, 960, 44, C.sage, 800));
   }],
-  // 4. Buddy checks in
-  [4.6, 6.9, (t) => {
+  // 4. "Meet Focus Buddy" then "It checks in"
+  [8.1, 11.5, (t) => {
     bg();
     browser(t, { tabs: TABS, active: 17, url: 'youtube.com/shorts', content: (x, y, w, h) => videoGrid(x, y, w, h, 3) });
-    dim(t, 4.62);
-    checkInCard(t, 4.68, 0);
-    cap('Focus Buddy:', t, 4.62);
+    dim(t, 8.12);
+    if (t < 9.3) drawBuddy(W / 2, 1000 + Math.sin(t * 6) * 8, 280, pop(t, 8.15, 0.35), 0.5 + 0.5 * Math.abs(Math.sin(t * 9)));
+    else checkInCard(t, 9.3, 0);
+    cap('Focus Buddy:', t, 8.12);
   }],
-  // 5. Honesty
-  [6.9, 8.3, (t) => {
+  // 5. Honesty: "Tap drifted"
+  [11.5, 15.0, (t) => {
     bg();
     browser(t, { tabs: TABS, active: 17, url: 'youtube.com/shorts', content: (x, y, w, h) => videoGrid(x, y, w, h, 3) });
     dim(t, -1);
-    const answered = t >= 7.55;
-    checkInCard(t, -1, answered ? 2 : 0, prog(t, 7.5, 7.62));
-    const k = inOut(prog(t, 6.95, 7.45));
-    pointer(lerp(980, 700, k), lerp(1500, 1180, k), t >= 7.5 && t < 7.62 ? 1 : 0);
-    cap('me, being honest:', t, 6.92);
+    checkInCard(t, -1, t >= 12.72 ? 2 : 0, prog(t, 12.6, 12.72));
+    const k = inOut(prog(t, 11.6, 12.5));
+    pointer(lerp(980, 700, k), lerp(1500, 1180, k), t >= 12.6 && t < 12.72 ? 1 : 0);
+    cap('me, being honest:', t, 11.52);
   }],
-  // 6. One quick look
-  [8.3, 10.1, (t) => {
+  // 6. "Try a distracting site? Blocked."
+  [15.0, 17.6, (t) => {
     bg();
-    const url = 'reddit.com'.slice(0, Math.round(10 * prog(t, 8.45, 8.95)));
-    const blocked = t >= 9.15;
-    const [sx, sy] = shake(t, 9.15, 0.35, 22);
+    const url = 'reddit.com'.slice(0, Math.round(10 * prog(t, 15.15, 15.9)));
+    const blocked = t >= 16.55;
+    const [sx, sy] = shake(t, 16.55, 0.35, 22);
     g.save(); g.translate(sx, sy);
     browser(t, { tabs: TABS.slice(0, 1).concat(['new tab']), active: 1, url, caret: !blocked,
       content: (x, y, w, h) => (blocked ? blockedPage(t, x, y, w, h) : (g.fillStyle = C.white, g.fillRect(x, y, w, h))) });
     g.restore();
-    if (blocked) stamp(t, 9.15);
-    cap('me: one quick look', t, 8.32);
+    if (blocked) stamp(t, 16.55);
+    cap('me: one quick look', t, 15.02);
   }],
-  // 7. Try to quit
-  [10.1, 11.9, (t) => {
+  // 7. "Try to quit early? Locked. Nice try."
+  [17.6, 20.6, (t) => {
     bg();
-    const locked = t >= 10.7;
-    const [sx, sy] = shake(t, 10.7, 0.35, 16);
+    const locked = t >= 18.62;
+    const [sx, sy] = shake(t, 18.62, 0.35, 16);
     g.save(); g.translate(sx, sy); popup(t, locked); g.restore();
-    const k = inOut(prog(t, 10.15, 10.6));
-    pointer(lerp(960, 700, k), lerp(1480, 1135, k), t >= 10.6 && t < 10.72 ? 1 : 0);
-    cap('me: fine, I quit', t, 10.12);
-    if (locked) {
-      const s = pop(t, 10.85, 0.3);
-      if (s > 0) scaled(s, 300, 1330, () => { drawBuddy(250, 1360, 170, 1, 0.8); bubble('nice try', 420, 1290, t); });
-    }
+    const k = inOut(prog(t, 17.65, 18.45));
+    pointer(lerp(960, 700, k), lerp(1480, 1135, k), t >= 18.5 && t < 18.62 ? 1 : 0);
+    cap('me: fine, I quit', t, 17.62);
+    if (locked) drawBuddy(230, 560, 170, pop(t, 18.7, 0.3), 0.8);
+    if (t >= 19.35) scaled(pop(t, 19.35, 0.25), 330, 480, () => bubble('nice try', 330, 480, t));
   }],
   // 8. Payoff
-  [11.9, 13.6, (t) => {
+  [20.6, 24.0, (t) => {
     bg();
     statsCard(t);
-    cap('end of the day:', t, 11.92);
+    cap('end of the day:', t, 20.62);
   }],
   // 9. End card
-  [13.6, DURATION, (t) => {
+  [24.0, DURATION, (t) => {
     bg();
-    const s = pop(t, 13.62, 0.4);
     const bob = Math.sin(t * 5) * 6;
-    drawBuddy(W / 2, 740 + bob, 340, s, 0.5 + 0.5 * Math.abs(Math.sin(t * 4)));
-    const s2 = pop(t, 13.85, 0.3);
-    scaled(s2, W / 2, 1010, () => text('Focus Buddy', W / 2, 1010, 110, C.ink, 900));
-    const s3 = pop(t, 14.05, 0.3);
-    scaled(s3, W / 2, 1095, () => text('the buddy that keeps you on task', W / 2, 1095, 42, C.soft, 800));
-    const s4 = pop(t, 14.3, 0.35);
-    scaled(s4, W / 2, 1240, () => { shadow(() => rr(W / 2 - 330, 1195, 660, 90, 45, C.sageDeep)); text('Free on the Chrome Web Store', W / 2, 1240, 38, C.white, 900); });
+    drawBuddy(W / 2, 740 + bob, 340, pop(t, 24.02, 0.4), 0.5 + 0.5 * Math.abs(Math.sin(t * 4)));
+    scaled(pop(t, 24.25, 0.3), W / 2, 1010, () => text('Focus Buddy', W / 2, 1010, 110, C.ink, 900));
+    scaled(pop(t, 24.45, 0.3), W / 2, 1095, () => text('the buddy that keeps you on task', W / 2, 1095, 42, C.soft, 800));
+    scaled(pop(t, 24.7, 0.35), W / 2, 1240, () => { shadow(() => rr(W / 2 - 330, 1195, 660, 90, 45, C.sageDeep)); text('Free on the Chrome Web Store', W / 2, 1240, 38, C.white, 900); });
   }],
 ];
+
+// Subtitles of the narration, for people watching muted. Times come from the voice clips.
+const SUBS = [
+  [0.2, 1.75, 'You finally sit down to work...'],
+  [2.4, 3.5, "then it's one video."], [3.5, 5.3, 'Then seventeen tabs.'],
+  [5.8, 8.0, 'Two hours later? One sentence.'],
+  [8.25, 9.35, 'Meet Focus Buddy.'], [9.35, 11.3, 'It checks in: still on task?'],
+  [11.65, 12.5, 'Be honest.'], [12.5, 14.8, 'Tap drifted, and it pulls you back.'],
+  [15.15, 16.55, 'Try a distracting site?'], [16.55, 17.45, 'Blocked.'],
+  [17.75, 18.65, 'Try to quit early?'], [18.65, 19.35, 'Locked.'], [19.35, 20.45, 'Nice try.'],
+  [20.75, 23.9, 'End of the day: 83% on task.'],
+];
+function sub(t) {
+  const s = SUBS.find(([a, b]) => t >= a && t < b);
+  if (!s) return;
+  g.font = font(40, 800);
+  const w = g.measureText(s[2]).width + 56;
+  rr(W / 2 - w / 2, 1395, w, 70, 20, 'rgba(18,24,21,0.78)');
+  text(s[2], W / 2, 1431, 40, C.white, 800);
+}
 
 function bg() {
   g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
@@ -321,7 +336,7 @@ function checkInCard(t, at, answer, press = 0) {
       const dy = press * 6;
       rr(x + 385, y + 290 + dy, 305, 96, 48, C.white, C.ink, 4); text('Drifted', x + 537, y + 338 + dy, 36, C.ink, 900);
     } else {
-      const s2 = pop(t, 7.6, 0.3);
+      const s2 = pop(t, 12.75, 0.3);
       scaled(s2, W / 2, y + 230, () => {
         text('Back to it.', W / 2, y + 200, 64, C.ink, 900);
         text('Closing the distraction for you.', W / 2, y + 275, 32, C.soft, 800);
@@ -357,7 +372,7 @@ function popup(t, locked) {
   drawBuddy(x + 90, y + 80, 80, 1, 0);
   text('Focus Buddy', x + 150, y + 80, 36, C.ink, 900, 'left');
   rr(x + w - 210, y + 55, 170, 50, 25, C.well); text('Deep Focus', x + w - 125, y + 80, 24, C.sageDeep, 900);
-  const left = Math.max(0, 18 * 60 + 42 - Math.floor((t - 10.1) * 1));
+  const left = Math.max(0, 18 * 60 + 42 - Math.floor((t - 17.6) * 1));
   text(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, x + w / 2, y + 260, 150, C.ink, 900);
   text('left in this session', x + w / 2, y + 355, 32, C.soft, 800);
   if (!locked) {
@@ -379,10 +394,10 @@ function bubble(str, x, y, t) {
 }
 function statsCard(t) {
   const x = 170, y = 560, w = 740, h = 760;
-  const s = pop(t, 11.95, 0.3);
+  const s = pop(t, 20.65, 0.3);
   scaled(s, W / 2, y + h / 2, () => {
     shadow(() => rr(x, y, w, h, 40, C.white), 60, 20);
-    const k = outCubic(prog(t, 12.05, 12.9)), pct = Math.round(83 * k);
+    const k = outCubic(prog(t, 20.9, 23.0)), pct = Math.round(83 * k);
     const cx = W / 2, cy = y + 260, r = 170;
     g.lineWidth = 34; g.lineCap = 'round';
     g.strokeStyle = C.well; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
@@ -390,7 +405,7 @@ function statsCard(t) {
     text(`${pct}%`, cx, cy, 110, C.ink, 900);
     text('on task today', cx, y + 510, 48, C.ink, 900);
     text('Essay: done.', cx, y + 580, 36, C.soft, 800);
-    if (t > 12.95) { const s2 = pop(t, 12.95, 0.3); scaled(s2, cx, y + 670, () => { rr(cx - 180, y + 635, 360, 70, 35, C.well); text('3 check-ins, all honest', cx, y + 670, 26, C.sageDeep, 900); }); }
+    if (t > 23.05) { const s2 = pop(t, 23.05, 0.3); scaled(s2, cx, y + 670, () => { rr(cx - 180, y + 635, 360, 70, 35, C.well); text('3 check-ins, all honest', cx, y + 670, 26, C.sageDeep, 900); }); }
   });
 }
 
@@ -402,6 +417,7 @@ function draw(t) {
   const punch = 1 + 0.035 * (1 - outCubic(prog(t, a, a + 0.22)));
   g.setTransform(1, 0, 0, 1, 0, 0);
   scaled(punch, W / 2, H / 2, () => fn(Math.min(t, DURATION - 0.001)));
+  sub(t);
   if (document.getElementById('safe').checked) {
     g.strokeStyle = 'rgba(255,0,0,0.6)'; g.lineWidth = 3; g.strokeRect(90, 250, 870, 1230);
   }
@@ -409,7 +425,7 @@ function draw(t) {
 
 // ---------- sound ----------
 // Voice clip i plays at VOICE[i] seconds; the music ducks under it. Lines in voice/LINES.txt.
-const VOICE = [null, 4.72, 7.62, 9.2, 10.85, 12.95, 13.7];
+const VOICE = [null, 0.15, 2.35, 5.75, 8.2, 11.6, 15.1, 17.7, 20.7, 24.1];
 let voiceBuffers = {};
 
 function noiseBuffer(ctx, seconds) {
@@ -450,7 +466,7 @@ const sfx = {
   buzz: (c, o, n, at, dur = 0.35) => { osc(c, o, 'sawtooth', 98, 92, at, dur, 0.32); osc(c, o, 'square', 147, 140, at, dur, 0.12); },
   ding: (c, o, n, at) => { osc(c, o, 'triangle', 1568, 1568, at, 0.7, 0.45); osc(c, o, 'sine', 2093, 2093, at + 0.06, 0.6, 0.25); },
   riser: (c, o, n, at, dur) => noise(c, o, n, at, dur, 0.28, 'highpass', 300, 7000, 0.7),
-  sad: (c, o, n, at) => [392, 370, 349, 311].forEach((f, i) => osc(c, o, 'triangle', f, f * (i === 3 ? 0.94 : 1), at + i * 0.16, i === 3 ? 0.5 : 0.15, 0.25)),
+  sad: (c, o, n, at) => [392, 370, 349, 311].forEach((f, i) => osc(c, o, 'triangle', f, f * (i === 3 ? 0.94 : 1), at + i * 0.16, i === 3 ? 0.5 : 0.15, 0.16)),
   type: (c, o, n, at) => noise(c, o, n, at, 0.025, 0.25, 'bandpass', 2500, 2000, 2),
 };
 
@@ -469,69 +485,73 @@ function beat(ctx, out, n, from, to) {
 
 function schedule(ctx, master) {
   const n = noiseBuffer(ctx, 2), T = ctx.currentTime + 0.15;
-  const music = ctx.createGain(); music.gain.value = 0.5; music.connect(master);
+  const music = ctx.createGain(); music.gain.value = 0.4; music.connect(master);
   const fx = ctx.createGain(); fx.gain.value = 0.9; fx.connect(master);
   const voice = ctx.createGain(); voice.connect(master);
   const at = (s) => T + s;
 
-  // 1. Setup: pop on the caption, keyboard taps
+  // 1. Setup
   sfx.pop(ctx, fx, n, at(0.05));
-  for (let k = 0; k < 9; k++) sfx.type(ctx, fx, n, at(0.5 + k * 0.09));
-  // 2. Tabs multiply: rising blips, one per tab
-  sfx.whoosh(ctx, fx, n, at(1.95));
-  sfx.pop(ctx, fx, n, at(2.02));
-  for (let k = 0; k < 17; k++) sfx.blip(ctx, fx, n, at(2.0 + k * 0.085), 500 * 2 ** (k / 12));
-  // 3. Time skip: record scratch into silence, sad trombone-ish
-  sfx.scratch(ctx, fx, n, at(3.68));
-  sfx.sad(ctx, fx, n, at(3.85));
-  // 4. Buddy slams in
-  sfx.slam(ctx, fx, n, at(4.62));
-  sfx.chime(ctx, fx, n, at(4.75));
-  // 5. Honesty: click Drifted
-  sfx.whoosh(ctx, fx, n, at(6.92), 0.25);
-  sfx.click(ctx, fx, n, at(7.52));
-  sfx.ding(ctx, fx, n, at(7.62));
+  for (let k = 0; k < 9; k++) sfx.type(ctx, fx, n, at(0.4 + k * 0.11));
+  // 2. One tab, then the explosion
+  sfx.whoosh(ctx, fx, n, at(2.25));
+  sfx.pop(ctx, fx, n, at(2.32));
+  sfx.blip(ctx, fx, n, at(2.45), 500);
+  for (let k = 0; k < 16; k++) sfx.blip(ctx, fx, n, at(3.5 + k * 0.08), 530 * 2 ** (k / 12));
+  sfx.pop(ctx, fx, n, at(3.9));
+  // 3. Time skip: scratch into silence, sad horn on "one sentence"
+  sfx.scratch(ctx, fx, n, at(5.58));
+  sfx.sad(ctx, fx, n, at(6.85));
+  // 4. Buddy slams in, chimes when it checks in
+  sfx.slam(ctx, fx, n, at(8.1));
+  sfx.pop(ctx, fx, n, at(8.15));
+  sfx.chime(ctx, fx, n, at(9.3));
+  // 5. Click Drifted
+  sfx.whoosh(ctx, fx, n, at(11.5), 0.25);
+  sfx.click(ctx, fx, n, at(12.62));
+  sfx.ding(ctx, fx, n, at(12.75));
   // 6. Blocked
-  sfx.pop(ctx, fx, n, at(8.32));
-  for (let k = 0; k < 10; k++) sfx.type(ctx, fx, n, at(8.45 + k * 0.05));
-  sfx.click(ctx, fx, n, at(9.05));
-  sfx.thud(ctx, fx, n, at(9.15));
-  sfx.buzz(ctx, fx, n, at(9.15));
-  // 7. Locked
-  sfx.pop(ctx, fx, n, at(10.12));
-  sfx.click(ctx, fx, n, at(10.62));
-  sfx.thud(ctx, fx, n, at(10.7));
-  sfx.buzz(ctx, fx, n, at(10.7), 0.25);
-  sfx.pop(ctx, fx, n, at(10.85));
+  sfx.pop(ctx, fx, n, at(15.02));
+  for (let k = 0; k < 10; k++) sfx.type(ctx, fx, n, at(15.15 + k * 0.075));
+  sfx.click(ctx, fx, n, at(16.45));
+  sfx.thud(ctx, fx, n, at(16.55));
+  sfx.buzz(ctx, fx, n, at(16.55));
+  // 7. Locked, nice try
+  sfx.pop(ctx, fx, n, at(17.62));
+  sfx.click(ctx, fx, n, at(18.52));
+  sfx.thud(ctx, fx, n, at(18.62));
+  sfx.buzz(ctx, fx, n, at(18.62), 0.25);
+  sfx.pop(ctx, fx, n, at(18.7));
+  sfx.pop(ctx, fx, n, at(19.35));
   // 8. Payoff
-  sfx.whoosh(ctx, fx, n, at(11.9));
-  for (let k = 0; k < 14; k++) sfx.tick(ctx, fx, n, at(12.05 + k * 0.06), 1400 + k * 60);
-  sfx.ding(ctx, fx, n, at(12.95));
+  sfx.whoosh(ctx, fx, n, at(20.6));
+  for (let k = 0; k < 14; k++) sfx.tick(ctx, fx, n, at(20.9 + k * 0.15), 1400 + k * 60);
+  sfx.ding(ctx, fx, n, at(23.0));
   // 9. End card
-  sfx.riser(ctx, fx, n, at(13.1), 0.5);
-  sfx.slam(ctx, fx, n, at(13.62));
-  sfx.chime(ctx, fx, n, at(14.3));
+  sfx.riser(ctx, fx, n, at(23.5), 0.5);
+  sfx.slam(ctx, fx, n, at(24.02));
+  sfx.chime(ctx, fx, n, at(24.7));
 
   // Music: hook, cut at the time skip, back on the slam, out before the end.
-  beat(ctx, music, n, at(0.0), at(3.68));
-  beat(ctx, music, n, at(4.62), at(15.2));
+  beat(ctx, music, n, at(0.0), at(5.58));
+  beat(ctx, music, n, at(8.1), at(27.2));
 
-  for (let i = 1; i <= 6; i++) {
+  for (let i = 1; i <= 9; i++) {
     const buf = voiceBuffers[i];
     if (!buf) continue;
     const v = at(VOICE[i]);
     const s = ctx.createBufferSource(); s.buffer = buf; s.connect(voice); s.start(v);
-    music.gain.setValueAtTime(0.5, v - 0.02);
-    music.gain.linearRampToValueAtTime(0.2, v + 0.05);
-    music.gain.setValueAtTime(0.2, v + buf.duration);
-    music.gain.linearRampToValueAtTime(0.5, v + buf.duration + 0.15);
+    music.gain.setValueAtTime(0.4, v - 0.02);
+    music.gain.linearRampToValueAtTime(0.18, v + 0.05);
+    music.gain.setValueAtTime(0.18, v + buf.duration);
+    music.gain.linearRampToValueAtTime(0.4, v + buf.duration + 0.15);
   }
   return T;
 }
 
 async function loadVoices(ctx) {
   const found = [];
-  for (let i = 1; i <= 6; i++) for (const ext of ['mp3', 'wav', 'm4a']) {
+  for (let i = 1; i <= 9; i++) for (const ext of ['mp3', 'wav', 'm4a']) {
     try {
       const r = await fetch(`voice/${i}.${ext}`);
       if (!r.ok) continue;
@@ -542,7 +562,7 @@ async function loadVoices(ctx) {
   }
   document.getElementById('status').textContent = found.length
     ? `Voice clips: ${found.join(', ')}`
-    : 'Voice clips: none yet. Put 1.mp3 to 6.mp3 in voice/ (lines in voice/LINES.txt).';
+    : 'Voice clips: none yet. Put 1.mp3 to 9.mp3 in voice/ (lines in voice/LINES.txt).';
 }
 
 async function run(record) {

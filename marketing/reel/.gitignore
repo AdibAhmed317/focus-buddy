@@ -2,3 +2,4 @@ out/
 voice/*
 !voice/.gitkeep
 !voice/LINES.txt
+!voice/*.mp3
