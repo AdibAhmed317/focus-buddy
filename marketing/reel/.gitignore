@@ -1,0 +1,3 @@
+out/
+voice/*
+!voice/.gitkeep
