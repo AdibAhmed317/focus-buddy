@@ -29,7 +29,7 @@ export function describeSetup(s: {
       ? 'no sites blocked'
       : `${s.siteCount} site${s.siteCount === 1 ? '' : 's'} blocked`;
   return {
-    interval: `Every ${s.minMinutes}–${s.maxMinutes} min`,
+    interval: `Every ${s.minMinutes} to ${s.maxMinutes} min`,
     details: `${s.soundName ?? 'Custom sound'}, ${MODE_NAMES[s.mode]}, ${sites}`,
   };
 }

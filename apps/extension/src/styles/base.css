@@ -1,3 +1,4 @@
+/* Hallmark · shape: app screen · theme: Werkstatt · base rules imported after index.css (which carries the full stamp) · v2.0.0 */
 *, *::before, *::after { box-sizing: border-box; }
 html, body { overflow-x: clip; }
 html { scrollbar-color: var(--color-muted) var(--color-paper); scroll-padding-top: var(--space-3xl); }

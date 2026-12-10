@@ -69,7 +69,7 @@ export function ReadyView({
             <button
               type='button'
               onClick={onSavePreset}
-              className='text-sm font-semibold underline decoration-2 underline-offset-4'
+              className='whitespace-nowrap text-sm font-semibold underline decoration-2 underline-offset-4'
             >
               Save this setup as a preset
             </button>
@@ -91,7 +91,7 @@ export function ReadyView({
                     {preset.name}
                   </span>
                   <span className='block text-sm text-muted-foreground tabular-nums'>
-                    {preset.minMinutes}–{preset.maxMinutes} min
+                    {preset.minMinutes} to {preset.maxMinutes} min
                   </span>
                 </button>
               </li>

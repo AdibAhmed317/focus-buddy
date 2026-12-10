@@ -2,6 +2,7 @@
  * nav: top bar · signature: the countdown · states: ready, in session, paused, locked, loading · werkstatt: putty
  * axes: mid/geometric-sans/cool · posture: full-palette · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: E, the setup panel is dense at 400px; kept to ruled rows with one control each */
+/* Hallmark · answered: 49 the label sits on its own line at 400px and carries nowrap · F16 ::selection and scrollbar-color are themed in styles/base.css */
 @import '@fontsource/jost/700.css';
 @import '@fontsource/karla/400.css';
 @import '@fontsource/karla/600.css';
@@ -45,5 +46,10 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  /* Pressed state for every control: a 1px press, no colour change. */
+  button:not(:disabled):active {
+    transform: translateY(1px);
   }
 }

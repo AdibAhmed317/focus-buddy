@@ -20,7 +20,7 @@ describe('describeSetup', () => {
   it('summarises interval, sound, mode and site count', () => {
     expect(
       describeSetup({ minMinutes: 2, maxMinutes: 10, soundName: 'Vine boom', mode: 'FOCUS', siteCount: 6 }),
-    ).toEqual({ interval: 'Every 2–10 min', details: 'Vine boom, Standard, 6 sites blocked' });
+    ).toEqual({ interval: 'Every 2 to 10 min', details: 'Vine boom, Standard, 6 sites blocked' });
   });
   it('falls back to "Custom sound" when the sound is unknown', () => {
     expect(

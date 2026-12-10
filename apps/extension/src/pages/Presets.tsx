@@ -369,7 +369,7 @@ export default function Presets() {
                         className='w-5 h-5 accent-[var(--color-ink)]'
                       />
                       <span className='font-semibold'>
-                        Lock: can't stop or pause for 5 min
+                        Lock: can’t stop or pause for 5 min
                       </span>
                     </label>
                   </>
@@ -474,7 +474,7 @@ export default function Presets() {
                     <p className='truncate font-semibold'>{preset.name}</p>
                     <p className='text-sm text-muted-foreground'>
                       <span className='tabular-nums'>
-                        {preset.minMinutes}–{preset.maxMinutes} min
+                        {preset.minMinutes} to {preset.maxMinutes} min
                       </span>
                       , <span className='capitalize'>{preset.sound}</span>
                       {(preset.blockedSites?.length ?? 0) > 0 &&

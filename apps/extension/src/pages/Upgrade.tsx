@@ -55,7 +55,7 @@ export default function Upgrade() {
     return (
       <div className='px-4 py-6'>
         <h1 className='font-display uppercase text-[1.728rem] leading-[1.02]'>
-          You're a Pro
+          You’re a Pro
         </h1>
         <p className='mt-2'>
           Thank you for supporting Focus Buddy. You have access to all premium
@@ -89,7 +89,7 @@ export default function Upgrade() {
           Upgrade to Focus Buddy Pro
         </h1>
         <p className='mt-2'>
-          Unlock powerful features to supercharge your productivity
+          Unlimited blocking, presets and stats for one payment
         </p>
       </header>
 
@@ -112,7 +112,7 @@ export default function Upgrade() {
 
       <section className='border-t-bar border-foreground'>
         <h2 className='px-4 pt-3 pb-2 font-sans text-sm font-semibold normal-case tracking-normal text-muted-foreground'>
-          What's included
+          What’s included
         </h2>
         <table className='w-full border-t-bar border-foreground text-left'>
           <thead>

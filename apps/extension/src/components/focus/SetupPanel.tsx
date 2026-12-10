@@ -201,7 +201,7 @@ export function SetupPanel(p: SetupPanelProps) {
                 className='w-5 h-5 accent-[var(--color-ink)]'
               />
               <span className='font-semibold'>
-                Lock: can't stop or pause for {p.emergencyLockDuration} min
+                Lock: can’t stop or pause for {p.emergencyLockDuration} min
               </span>
             </label>
             {p.emergencyLockEnabled && (
