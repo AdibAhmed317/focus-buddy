@@ -3,6 +3,7 @@ const MAKER = {
   name: 'Adib Ahmed',
   email: 'adib.ah.official069@gmail.com',
   site: 'https://adibahmed.vercel.app',
+  projects: 'https://adibahmed.vercel.app/projects-page',
   github: 'https://github.com/AdibAhmed317',
 };
 
@@ -57,7 +58,7 @@ export default function About() {
             </a>
           </p>
           <p className='mt-1'>
-            <a href={MAKER.site} target='_blank' rel='noreferrer' className={linkClass}>
+            <a href={MAKER.projects} target='_blank' rel='noreferrer' className={linkClass}>
               See my work
             </a>
           </p>
