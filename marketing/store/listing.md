@@ -1,4 +1,4 @@
-# Chrome Web Store listing: Focus Buddy 0.0.5
+# Chrome Web Store listing: Focus Buddy 1.1.1
 
 ## Summary (from manifest, 114 chars)
 A friendly buddy that checks if you are still on task, blocks distracting sites and locks you into focus sessions.
