@@ -5,6 +5,7 @@ const MAX_PRESETS_SHOWN = 4;
 interface ReadyViewProps {
   summary: { interval: string; details: string };
   presets: FocusPreset[];
+  starting: boolean;
   onStart: () => void;
   onStartPreset: (preset: FocusPreset) => void;
   onChange: () => void;
@@ -15,6 +16,7 @@ interface ReadyViewProps {
 export function ReadyView({
   summary,
   presets,
+  starting,
   onStart,
   onStartPreset,
   onChange,
@@ -43,7 +45,8 @@ export function ReadyView({
         <button
           type='button'
           onClick={onStart}
-          className='w-full h-14 bg-foreground text-background text-base font-semibold uppercase hover:bg-foreground/90'
+          disabled={starting}
+          className='w-full h-14 disabled:opacity-50 bg-foreground text-background text-base font-semibold uppercase hover:bg-foreground/90'
         >
           Start
         </button>
@@ -84,8 +87,9 @@ export function ReadyView({
                 <button
                   type='button'
                   onClick={() => onStartPreset(preset)}
+                  disabled={starting}
                   title={`Start ${preset.name}`}
-                  className='w-full h-14 px-4 text-left hover:bg-accent'
+                  className='w-full h-14 px-4 text-left hover:bg-accent disabled:opacity-50'
                 >
                   <span className='block truncate font-semibold'>
                     {preset.name}

@@ -66,6 +66,8 @@ const RandomFocusSound = ({
 
   const navigate = useNavigate();
   const [showSetup, setShowSetup] = useState(false);
+  // True while a START_TIMER is in flight: blocks double starts.
+  const [starting, setStarting] = useState(false);
   const [presets, setPresets] = useState<FocusPreset[]>([]);
   const [blockedSites, setBlockedSites] = useState<{ url: string }[]>([]);
   // Until the first GET_STATE reply we don't know which screen to show.
@@ -308,9 +310,11 @@ const RandomFocusSound = ({
       return;
     }
 
+    // Switch screens only once the background has the session; flipping early let the
+    // 1s state poll (answered before START_TIMER finished) bounce back to Ready.
+    if (starting) return;
+    setStarting(true);
     try {
-      isRunningRef.current = true;
-      setIsRunning(true);
       await sendMessage('START_TIMER', {
         minMinutes,
         maxMinutes,
@@ -319,11 +323,13 @@ const RandomFocusSound = ({
         sessionMode,
         deepFocusConfig,
       });
+      isRunningRef.current = true;
+      setIsRunning(true);
     } catch (error) {
       console.error('Error starting timer:', error);
       alert('Failed to start session. Please try again.');
-      isRunningRef.current = false;
-      setIsRunning(false);
+    } finally {
+      setStarting(false);
     }
   };
 
@@ -425,6 +431,8 @@ const RandomFocusSound = ({
   };
 
   const handleStartPreset = async (preset: FocusPreset) => {
+    if (starting) return;
+    setStarting(true);
     try {
       await startPreset(preset);
       isRunningRef.current = true;
@@ -432,6 +440,8 @@ const RandomFocusSound = ({
     } catch (error) {
       console.error('Error starting preset:', error);
       alert('Failed to start session. Please try again.');
+    } finally {
+      setStarting(false);
     }
   };
 
@@ -504,6 +514,7 @@ const RandomFocusSound = ({
           siteCount: blockedSites.length,
         })}
         presets={presets}
+        starting={starting}
         onStart={handleStart}
         onStartPreset={handleStartPreset}
         onChange={() => setShowSetup(true)}
