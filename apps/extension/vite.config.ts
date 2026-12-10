@@ -34,6 +34,7 @@ export default defineConfig(({ mode }) => ({
         background: path.resolve(__dirname, 'src/background.ts'),
         offscreen: path.resolve(__dirname, 'offscreen.html'),
         index: path.resolve(__dirname, 'index.html'),
+        checkin: path.resolve(__dirname, 'checkin.html'),
       },
       output: {
         entryFileNames: '[name].js',
