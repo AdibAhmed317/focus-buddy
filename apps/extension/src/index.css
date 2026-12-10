@@ -1,153 +1,49 @@
+/* Hallmark · shape: app screen · genre: playful · theme: Werkstatt (deal 2/3, seed focus-timer-interrupts-you-1df9·05ea8eec·2026-12-10·r0) · redesign: full
+ * nav: top bar · signature: the countdown · states: ready, in session, paused, locked, loading · werkstatt: putty
+ * axes: mid/geometric-sans/cool · posture: full-palette · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: E, the setup panel is dense at 400px; kept to ruled rows with one control each */
+@import '@fontsource/jost/700.css';
+@import '@fontsource/karla/400.css';
+@import '@fontsource/karla/600.css';
+@import './styles/tokens.css';
+/* base.css is imported from the entry files after this sheet, so Tailwind's preflight does not erase it. */
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-
 @layer base {
+  /* shadcn names, mapped onto the Werkstatt tokens */
   :root {
-    --background: 0 0% 98%;
-    --foreground: 220 20% 20%;
-
-    --card: 0 0% 100%;
-    --card-foreground: 220 20% 20%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 220 20% 20%;
-
-    --primary: 152 60% 45%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 220 14% 96%;
-    --secondary-foreground: 220 20% 30%;
-
-    --muted: 220 14% 96%;
-    --muted-foreground: 220 10% 50%;
-
-    --accent: 220 14% 92%;
-    --accent-foreground: 220 20% 20%;
-
-    --destructive: 4 72% 60%;
-    --destructive-foreground: 0 0% 100%;
-
-    --success: 152 60% 45%;
-    --success-foreground: 0 0% 100%;
-
-    --border: 220 14% 90%;
-    --input: 220 14% 90%;
-    --ring: 152 60% 45%;
-
-    --radius: 0.75rem;
-
-    /* Custom shadows */
-    --shadow-soft: 0 2px 8px -2px hsl(220 20% 20% / 0.08), 0 4px 16px -4px hsl(220 20% 20% / 0.06);
-    --shadow-medium: 0 4px 12px -2px hsl(220 20% 20% / 0.1), 0 8px 24px -4px hsl(220 20% 20% / 0.08);
-    --shadow-button: 0 2px 4px -1px hsl(220 20% 20% / 0.1);
-
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --background: var(--color-paper);
+    --foreground: var(--color-ink);
+    --card: var(--color-paper);
+    --card-foreground: var(--color-ink);
+    --popover: var(--color-paper-3);
+    --popover-foreground: var(--color-ink);
+    --primary: var(--color-ink);
+    --primary-foreground: var(--color-paper);
+    --secondary: var(--color-paper-2);
+    --secondary-foreground: var(--color-ink);
+    --muted: var(--color-paper-2);
+    --muted-foreground: var(--color-muted);
+    --accent: var(--color-paper-2);
+    --accent-foreground: var(--color-ink);
+    --destructive: var(--color-accent-2-deep);
+    --destructive-foreground: var(--color-accent-ink);
+    --success: var(--color-accent);
+    --success-foreground: var(--color-accent-ink);
+    --border: var(--color-ink);
+    --input: var(--color-ink);
+    --ring: var(--color-focus);
+    --radius: 0px;
   }
 
-  .dark {
-    --background: 220 20% 10%;
-    --foreground: 0 0% 95%;
-
-    --card: 220 20% 12%;
-    --card-foreground: 0 0% 95%;
-
-    --popover: 220 20% 12%;
-    --popover-foreground: 0 0% 95%;
-
-    --primary: 152 55% 50%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 220 15% 18%;
-    --secondary-foreground: 0 0% 90%;
-
-    --muted: 220 15% 18%;
-    --muted-foreground: 220 10% 60%;
-
-    --accent: 220 15% 22%;
-    --accent-foreground: 0 0% 95%;
-
-    --destructive: 4 65% 55%;
-    --destructive-foreground: 0 0% 100%;
-
-    --success: 152 55% 50%;
-    --success-foreground: 0 0% 100%;
-
-    --border: 220 15% 20%;
-    --input: 220 15% 20%;
-    --ring: 152 55% 50%;
-
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
-  }
-}
-
-@layer base {
   * {
     @apply border-border;
   }
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'Inter', system-ui, sans-serif;
   }
-}
-
-@layer utilities {
-  .shadow-soft {
-    box-shadow: var(--shadow-soft);
-  }
-  
-  .shadow-medium {
-    box-shadow: var(--shadow-medium);
-  }
-  
-  .shadow-button {
-    box-shadow: var(--shadow-button);
-  }
-}
-
-/* Pulse animation for when sound is playing */
-@keyframes sound-pulse {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.05);
-    opacity: 0.9;
-  }
-}
-
-.animate-sound-pulse {
-  animation: sound-pulse 0.6s ease-in-out;
-}
-
-/* Subtle glow effect */
-@keyframes glow {
-  0%, 100% {
-    box-shadow: 0 0 0 0 hsl(var(--success) / 0.4);
-  }
-  50% {
-    box-shadow: 0 0 20px 4px hsl(var(--success) / 0.2);
-  }
-}
-
-.animate-glow {
-  animation: glow 2s ease-in-out infinite;
 }
