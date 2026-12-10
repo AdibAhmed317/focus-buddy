@@ -12,7 +12,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ProFeatureLock } from '@/components/ProFeatureLock';
 import { usePro } from '@/contexts/ProContext';
-import { Save, Trash2, Play, Edit2, Check, X, Shield } from 'lucide-react';
+import {
+  Save,
+  Trash2,
+  Play,
+  Edit2,
+  Check,
+  X,
+  Shield,
+  Lock,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
@@ -23,6 +32,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  SessionMode,
+  DeepFocusConfig,
+  EnforcementLevel,
+} from '@/lib/deepFocusTypes';
 
 interface BlockedSite {
   id: string;
@@ -38,6 +52,9 @@ interface FocusPreset {
   sound: string;
   blockedSites?: BlockedSite[];
   createdAt: number;
+  // Deep Focus Mode support
+  mode?: SessionMode;
+  deepFocusConfig?: DeepFocusConfig;
 }
 
 export default function Presets() {
@@ -47,6 +64,10 @@ export default function Presets() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newWebsite, setNewWebsite] = useState('');
+  const [presetMode, setPresetMode] = useState<SessionMode>('FOCUS');
+  const [presetEnforcementLevel, setPresetEnforcementLevel] =
+    useState<EnforcementLevel>(0);
+  const [presetEmergencyLock, setPresetEmergencyLock] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     minMinutes: 2,
@@ -72,10 +93,25 @@ export default function Presets() {
   const savePreset = async () => {
     if (!formData.name.trim()) return;
 
+    // Prepare Deep Focus config if needed
+    const deepFocusConfig: DeepFocusConfig | undefined =
+      presetMode === 'DEEP_FOCUS'
+        ? {
+            enforcementLevel: presetEnforcementLevel,
+            allowUnlock: true,
+            penaltyMinutes: 5,
+            maxUnlockAttempts: 3,
+            emergencyLock: presetEmergencyLock,
+            emergencyLockDuration: 5,
+          }
+        : undefined;
+
     if (editingId) {
       // Update existing preset
       const updatedPresets = presets.map((p) =>
-        p.id === editingId ? { ...p, ...formData } : p,
+        p.id === editingId
+          ? { ...p, ...formData, mode: presetMode, deepFocusConfig }
+          : p,
       );
       setPresets(updatedPresets);
       await chrome.storage.local.set({ focusPresets: updatedPresets });
@@ -86,6 +122,8 @@ export default function Presets() {
         id: crypto.randomUUID(),
         ...formData,
         createdAt: Date.now(),
+        mode: presetMode,
+        deepFocusConfig: deepFocusConfig,
       };
       const updatedPresets = [...presets, newPreset];
       setPresets(updatedPresets);
@@ -113,11 +151,18 @@ export default function Presets() {
         });
       }
 
+      // Apply preset with Deep Focus support (default to FOCUS for backward compatibility)
+      const mode: SessionMode = preset.mode || 'FOCUS';
+      const deepFocusConfig: DeepFocusConfig | undefined =
+        preset.deepFocusConfig;
+
       await chrome.runtime.sendMessage({
         type: 'START_TIMER',
         minMinutes: preset.minMinutes,
         maxMinutes: preset.maxMinutes,
         selectedSound: preset.sound,
+        sessionMode: mode,
+        deepFocusConfig: deepFocusConfig,
       });
       navigate('/');
     } catch (error) {
@@ -134,6 +179,9 @@ export default function Presets() {
       sound: preset.sound,
       blockedSites: [...(preset.blockedSites || [])],
     });
+    setPresetMode(preset.mode || 'FOCUS');
+    setPresetEnforcementLevel(preset.deepFocusConfig?.enforcementLevel || 0);
+    setPresetEmergencyLock(preset.deepFocusConfig?.emergencyLock || false);
     setIsDialogOpen(true);
   };
 
@@ -147,6 +195,9 @@ export default function Presets() {
     });
     setNewWebsite('');
     setEditingId(null);
+    setPresetMode('FOCUS');
+    setPresetEnforcementLevel(0);
+    setPresetEmergencyLock(false);
   };
 
   const addBlockedSiteToPreset = () => {
@@ -296,6 +347,79 @@ export default function Presets() {
                       <option value='gong'>Gong</option>
                       <option value='ding'>Ding</option>
                     </select>
+                  </div>
+
+                  {/* Deep Focus Mode Section */}
+                  <div className='border-t pt-4'>
+                    <Label className='text-sm font-semibold flex items-center gap-2 mb-2'>
+                      <Lock className='w-4 h-4' />
+                      Focus Mode
+                    </Label>
+                    <div className='flex gap-2 mb-3'>
+                      <button
+                        onClick={() => setPresetMode('FOCUS')}
+                        className={`flex-1 h-8 px-3 rounded text-xs font-medium transition-all ${
+                          presetMode === 'FOCUS'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-secondary text-muted-foreground hover:bg-accent'
+                        }`}
+                      >
+                        Standard
+                      </button>
+                      <button
+                        onClick={() => setPresetMode('DEEP_FOCUS')}
+                        className={`flex-1 h-8 px-3 rounded text-xs font-medium transition-all ${
+                          presetMode === 'DEEP_FOCUS'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-secondary text-muted-foreground hover:bg-accent'
+                        }`}
+                      >
+                        Deep Focus
+                      </button>
+                    </div>
+
+                    {presetMode === 'DEEP_FOCUS' && (
+                      <div className='space-y-3 bg-secondary/30 p-3 rounded-lg'>
+                        <div>
+                          <Label htmlFor='enforcement' className='text-xs'>
+                            Enforcement Level
+                          </Label>
+                          <select
+                            id='enforcement'
+                            value={presetEnforcementLevel}
+                            onChange={(e) =>
+                              setPresetEnforcementLevel(
+                                parseInt(e.target.value) as EnforcementLevel,
+                              )
+                            }
+                            className='w-full px-2 py-1 border rounded text-xs mt-1'
+                          >
+                            <option value={0}>Blocking Only</option>
+                            <option value={1}>Basic (Tab Switching)</option>
+                            <option value={2}>Advanced (+ Idle)</option>
+                            <option value={3}>Strict (All Triggers)</option>
+                          </select>
+                        </div>
+
+                        <div className='flex items-center gap-2'>
+                          <input
+                            type='checkbox'
+                            id='preset-emergency-lock'
+                            checked={presetEmergencyLock}
+                            onChange={(e) =>
+                              setPresetEmergencyLock(e.target.checked)
+                            }
+                            className='w-4 h-4 rounded border'
+                          />
+                          <label
+                            htmlFor='preset-emergency-lock'
+                            className='text-xs font-medium cursor-pointer'
+                          >
+                            Emergency Lock (Pro)
+                          </label>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Website Blocking Section */}

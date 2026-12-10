@@ -16,6 +16,8 @@ import {
   TrendingUp,
   Trophy,
   ArrowLeft,
+  Lock,
+  AlertTriangle,
 } from 'lucide-react';
 import type { FocusSession, SessionStats } from '@/lib/sessionManager';
 
@@ -216,6 +218,68 @@ export default function Analytics() {
                 </CardContent>
               </Card>
 
+              {/* Deep Focus Stats */}
+              {(stats.deepFocusSessions || 0) > 0 && (
+                <Card className='mb-4 border-l-4 border-l-primary'>
+                  <CardHeader>
+                    <CardTitle className='flex items-center gap-2 text-base'>
+                      <Lock className='h-4 w-4' />
+                      Deep Focus Insights
+                    </CardTitle>
+                    <CardDescription className='text-xs'>
+                      Your Deep Focus Mode performance
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className='space-y-3'>
+                    <div className='grid grid-cols-1 md:grid-cols-2 gap-3'>
+                      <div className='p-2 bg-secondary/30 rounded-lg'>
+                        <p className='text-xs text-muted-foreground mb-1'>
+                          Deep Focus Sessions
+                        </p>
+                        <p className='text-lg font-bold'>
+                          {stats.deepFocusSessions || 0}
+                        </p>
+                      </div>
+
+                      <div className='p-2 bg-secondary/30 rounded-lg'>
+                        <p className='text-xs text-muted-foreground mb-1 flex items-center gap-1'>
+                          <AlertTriangle className='h-3 w-3' />
+                          Distraction Attempts
+                        </p>
+                        <p className='text-lg font-bold'>
+                          {stats.distractionAttempts || 0}
+                        </p>
+                      </div>
+                    </div>
+
+                    {stats.focusIntegrityScore !== undefined && (
+                      <div className='p-2 bg-secondary/30 rounded-lg'>
+                        <p className='text-xs text-muted-foreground mb-2'>
+                          Focus Integrity Score
+                        </p>
+                        <div className='flex items-end gap-2'>
+                          <span className='text-2xl font-bold'>
+                            {stats.focusIntegrityScore}%
+                          </span>
+                          <div className='text-xs text-muted-foreground'>
+                            {stats.focusIntegrityScore >= 80
+                              ? '🎯 Excellent'
+                              : stats.focusIntegrityScore >= 60
+                                ? '✓ Good'
+                                : stats.focusIntegrityScore >= 40
+                                  ? '⚠ Fair'
+                                  : '❌ Needs Work'}
+                          </div>
+                        </div>
+                        <p className='text-xs text-muted-foreground mt-1'>
+                          Completion rate of sessions
+                        </p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
               {/* Recent Sessions */}
               <Card>
                 <CardHeader>
@@ -237,7 +301,7 @@ export default function Analytics() {
                           className='flex items-center justify-between p-2 rounded-lg border bg-card hover:bg-accent/50 transition-colors'
                         >
                           <div className='flex-1'>
-                            <div className='flex items-center gap-2'>
+                            <div className='flex items-center gap-2 mb-1'>
                               <span className='text-xs font-medium'>
                                 {formatDate(session.startTime)}
                               </span>
@@ -254,6 +318,12 @@ export default function Analytics() {
                               >
                                 {session.status}
                               </span>
+                              {session.mode === 'DEEP_FOCUS' && (
+                                <span className='text-[11px] px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 flex items-center gap-1'>
+                                  <Lock className='w-3 h-3' />
+                                  Deep Focus
+                                </span>
+                              )}
                             </div>
                             <p className='text-[11px] text-muted-foreground mt-0.5'>
                               {session.soundsPlayed} reminder

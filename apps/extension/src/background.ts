@@ -1,5 +1,7 @@
 // Chrome extension background service worker using alarms + offscreen audio
 import { SessionManager } from './lib/sessionManager';
+import { DeepFocusBlocker } from './lib/deepFocusBlocker';
+import { SessionMode, DeepFocusConfig } from './lib/deepFocusTypes';
 
 interface State {
   isRunning: boolean;
@@ -11,16 +13,24 @@ interface State {
   nextSoundAt: number | null;
   pausedRemainingMs: number | null;
   soundTriggerId?: string;
+
+  // Deep Focus Mode support
+  sessionMode?: SessionMode;
+  deepFocusConfig?: DeepFocusConfig;
+  emergencyLockActive?: boolean;
+  emergencyLockEndTime?: number | null;
 }
 
 interface BlockedSite {
   id: string;
   url: string;
   addedAt: number;
+  isWildcard?: boolean;
 }
 
-// Initialize session manager
+// Initialize session manager and deep focus blocker
 const sessionManager = new SessionManager();
+const deepFocusBlocker = new DeepFocusBlocker(sessionManager);
 
 // Website blocking management
 const BLOCKING_RULE_ID_START = 1000;
@@ -115,6 +125,42 @@ const disableBlocking = async () => {
   }
 };
 
+const enableDeepFocusBlocking = async () => {
+  try {
+    const result = await chrome.storage.local.get(['blockedSites']);
+    const sites = (result.blockedSites || []) as BlockedSite[];
+
+    if (sites.length > 0) {
+      console.log(
+        `🔒 Enabling Deep Focus blocking with ${sites.length} blocked sites...`,
+      );
+
+      // Create blocking rules with wildcard support
+      const baseRuleId = 1000;
+      const rules = deepFocusBlocker.createWildcardRules(sites, baseRuleId);
+
+      // Get existing rules to remove
+      const existingRules =
+        await chrome.declarativeNetRequest.getDynamicRules();
+      const ruleIdsToRemove = existingRules.map((rule) => rule.id);
+
+      // Update rules
+      await chrome.declarativeNetRequest.updateDynamicRules({
+        removeRuleIds: ruleIdsToRemove,
+        addRules: rules,
+      });
+
+      console.log(
+        `✅ Deep Focus blocking ACTIVE: ${sites.length} sites with ${rules.length} rules`,
+      );
+    } else {
+      console.log('✅ Deep Focus blocking enabled but no sites to block');
+    }
+  } catch (error) {
+    console.error('Failed to enable Deep Focus blocking:', error);
+  }
+};
+
 const DEFAULT_STATE: State = {
   isRunning: false,
   isPaused: false,
@@ -144,6 +190,26 @@ const setState = (partial: Partial<State>): Promise<void> =>
   new Promise((resolve) => {
     chrome.storage.local.set(partial, () => resolve());
   });
+
+// While a Deep Focus lock (emergency lock or tab-switch penalty) is running,
+// the session can't be stopped or paused (pausing would also lift blocking).
+// Returns the message to show the user, or null when not locked.
+const getSessionLockError = (
+  state: State,
+  action: 'stop' | 'pause',
+): string | null => {
+  if (
+    !state.emergencyLockActive ||
+    !state.emergencyLockEndTime ||
+    Date.now() >= state.emergencyLockEndTime
+  ) {
+    return null;
+  }
+  const minutesLeft = Math.ceil(
+    (state.emergencyLockEndTime - Date.now()) / 60_000,
+  );
+  return `This session is locked. You can ${action} it in ${minutesLeft} minute${minutesLeft === 1 ? '' : 's'}.`;
+};
 
 const ensureOffscreen = async () => {
   try {
@@ -348,13 +414,25 @@ chrome.runtime.onMessage.addListener(
           // Clear any existing alarms first to prevent duplicates
           await chrome.alarms.clear(ALARM_NAME);
 
-          // Start new focus session
-          await sessionManager.startSession();
+          // Extract Deep Focus mode and config
+          const sessionMode: SessionMode = request.sessionMode || 'FOCUS';
+          const deepFocusConfig: DeepFocusConfig | undefined =
+            sessionMode === 'DEEP_FOCUS' ? request.deepFocusConfig : undefined;
+
+          // Start new focus session with mode support
+          await sessionManager.startSession(sessionMode, deepFocusConfig);
 
           const nextState: State = {
             ...state,
             isRunning: true,
             isPaused: false,
+            sessionMode: sessionMode,
+            deepFocusConfig: deepFocusConfig,
+            emergencyLockActive: deepFocusConfig?.emergencyLock || false,
+            emergencyLockEndTime: deepFocusConfig?.emergencyLock
+              ? Date.now() +
+                (deepFocusConfig.emergencyLockDuration || 0) * 60 * 1000
+              : null,
             minMinutes: request.minMinutes ?? request.min ?? state.minMinutes,
             maxMinutes: request.maxMinutes ?? request.max ?? state.maxMinutes,
             selectedSound: request.selectedSound ?? state.selectedSound,
@@ -364,16 +442,22 @@ chrome.runtime.onMessage.addListener(
           await setState(nextState);
 
           console.log(
-            'Starting new session with min:',
+            'Starting new session - Mode:',
+            sessionMode,
+            'Min:',
             nextState.minMinutes,
-            'max:',
+            'Max:',
             nextState.maxMinutes,
           );
 
           await scheduleNextSound(nextState);
 
-          // Enable website blocking
-          await enableBlocking();
+          // Enable website blocking (with Deep Focus support)
+          if (sessionMode === 'DEEP_FOCUS') {
+            await enableDeepFocusBlocking();
+          } else {
+            await enableBlocking();
+          }
 
           sendResponse({ success: true });
           break;
@@ -381,6 +465,13 @@ chrome.runtime.onMessage.addListener(
 
         case 'stop':
         case 'STOP_TIMER': {
+          const stopLockError = getSessionLockError(state, 'stop');
+          if (stopLockError) {
+            console.log('⛔ Cannot stop: session lock is active');
+            sendResponse({ success: false, error: stopLockError });
+            return;
+          }
+
           // End focus session
           const endStatus = request.completed ? 'completed' : 'cancelled';
           await sessionManager.endSession(endStatus);
@@ -390,6 +481,10 @@ chrome.runtime.onMessage.addListener(
             isPaused: false,
             nextSoundAt: null,
             pausedRemainingMs: null,
+            sessionMode: undefined,
+            deepFocusConfig: undefined,
+            emergencyLockActive: false,
+            emergencyLockEndTime: null,
           });
           chrome.alarms.clear(ALARM_NAME);
 
@@ -402,6 +497,13 @@ chrome.runtime.onMessage.addListener(
 
         case 'pause':
         case 'PAUSE_TIMER': {
+          const pauseLockError = getSessionLockError(state, 'pause');
+          if (pauseLockError) {
+            console.log('⛔ Cannot pause: session lock is active');
+            sendResponse({ success: false, error: pauseLockError });
+            return;
+          }
+
           // Pause focus session
           await sessionManager.pauseSession();
 
@@ -451,8 +553,12 @@ chrome.runtime.onMessage.addListener(
             await scheduleNextSound({ ...state, isPaused: false });
           }
 
-          // Re-enable blocking on resume
-          await enableBlocking();
+          // Re-enable blocking on resume, with the same rules START_TIMER used
+          if (state.sessionMode === 'DEEP_FOCUS') {
+            await enableDeepFocusBlocking();
+          } else {
+            await enableBlocking();
+          }
 
           sendResponse({ success: true });
           break;
@@ -538,6 +644,66 @@ chrome.runtime.onMessage.addListener(
           break;
         }
 
+        case 'LOG_BLOCK_ATTEMPT': {
+          try {
+            await deepFocusBlocker.logBlockAttempt(
+              request.url,
+              request.blockedSiteId,
+            );
+            sendResponse({ success: true });
+          } catch (error) {
+            console.error('Error logging block attempt:', error);
+            sendResponse({ success: false, error: String(error) });
+          }
+          break;
+        }
+
+        case 'ACTIVATE_EMERGENCY_LOCK': {
+          try {
+            if (!state.deepFocusConfig?.emergencyLock) {
+              sendResponse({
+                success: false,
+                error: 'Emergency Lock not enabled',
+              });
+              break;
+            }
+
+            await sessionManager.startEmergencyLock();
+
+            const lockDuration =
+              (state.deepFocusConfig.emergencyLockDuration || 0) * 60 * 1000;
+            const lockEndTime = Date.now() + lockDuration;
+
+            await setState({
+              emergencyLockActive: true,
+              emergencyLockEndTime: lockEndTime,
+            });
+
+            console.log(
+              `⛔ Emergency Lock activated for ${state.deepFocusConfig.emergencyLockDuration} minutes`,
+            );
+            sendResponse({ success: true, lockEndTime });
+          } catch (error) {
+            console.error('Error activating Emergency Lock:', error);
+            sendResponse({ success: false, error: String(error) });
+          }
+          break;
+        }
+
+        case 'CHECK_EMERGENCY_LOCK': {
+          const isLocked =
+            state.emergencyLockActive &&
+            state.emergencyLockEndTime &&
+            Date.now() < state.emergencyLockEndTime;
+          sendResponse({
+            isLocked,
+            remainingMs: isLocked
+              ? Math.max(0, state.emergencyLockEndTime! - Date.now())
+              : 0,
+          });
+          break;
+        }
+
         default:
           sendResponse({ error: 'Unknown action' });
       }
@@ -588,6 +754,123 @@ setInterval(() => {
     console.error('Failed to ensure offscreen:', err),
   );
 }, 30000);
+
+// Deep Focus Mode: Tab switching enforcement
+chrome.tabs.onActivated.addListener(async (activeInfo) => {
+  try {
+    const state = await getState();
+
+    // Only enforce if in active Deep Focus session
+    if (
+      !state.isRunning ||
+      state.isPaused ||
+      state.sessionMode !== 'DEEP_FOCUS' ||
+      !state.deepFocusConfig
+    ) {
+      return;
+    }
+
+    const enforcementLevel = state.deepFocusConfig.enforcementLevel || 0;
+
+    // Level 0 = no enforcement
+    if (enforcementLevel === 0) {
+      return;
+    }
+
+    // Get the activated tab to check if it's the focus window
+    const tab = await chrome.tabs.get(activeInfo.tabId);
+
+    // Don't enforce on focus window tabs
+    if (focusWindowId && tab.windowId === focusWindowId) {
+      return;
+    }
+
+    // Only switching to a tab on a blocked site counts as a distraction.
+    // Work tabs (docs, GitHub, etc.) must never be flagged or closed.
+    if (!tab.url) {
+      return;
+    }
+    const { blockedSites = [] } = await chrome.storage.local.get([
+      'blockedSites',
+    ]);
+    const blockedSite = deepFocusBlocker.matchesBlockedSite(
+      tab.url,
+      blockedSites as BlockedSite[],
+    );
+    if (!blockedSite) {
+      return;
+    }
+
+    console.log(
+      '🚨 Deep Focus: Switched to blocked site',
+      blockedSite.url,
+      '(Enforcement Level:',
+      enforcementLevel,
+      ')',
+    );
+
+    await deepFocusBlocker.logBlockAttempt(tab.url, blockedSite.id);
+
+    // Level 1: BASIC_TAB_SWITCHING - just notify
+    if (enforcementLevel === 1) {
+      chrome.notifications.create({
+        type: 'basic',
+        iconUrl: chrome.runtime.getURL('icon-128.png'),
+        title: 'Deep Focus Active',
+        message: `Stay focused! ${blockedSite.url} is blocked during this session.`,
+        priority: 2,
+      });
+    }
+
+    // Level 2: STRICT_TAB_CLOSE - close the tab
+    if (enforcementLevel === 2) {
+      await chrome.tabs.remove(activeInfo.tabId);
+      chrome.notifications.create({
+        type: 'basic',
+        iconUrl: chrome.runtime.getURL('icon-128.png'),
+        title: 'Deep Focus: Tab Closed',
+        message: `Closed ${blockedSite.url}: it's blocked during this session.`,
+        priority: 2,
+      });
+    }
+
+    // Level 3: NUCLEAR_TAB_CLOSE - close tab + add penalty
+    if (enforcementLevel === 3) {
+      await chrome.tabs.remove(activeInfo.tabId);
+
+      // Penalty: the session can't be stopped for penaltyMinutes more.
+      // Sessions are open-ended, so the stop lock (enforced in STOP_TIMER)
+      // is what gets extended. Repeated offenses stack on any lock still running.
+      const penaltyMinutes = state.deepFocusConfig.penaltyMinutes || 5;
+      const now = Date.now();
+      const lockStillRunning =
+        state.emergencyLockActive &&
+        state.emergencyLockEndTime &&
+        state.emergencyLockEndTime > now;
+      const lockBase = lockStillRunning ? state.emergencyLockEndTime! : now;
+      const newLockEndTime = lockBase + penaltyMinutes * 60 * 1000;
+
+      await setState({
+        emergencyLockActive: true,
+        emergencyLockEndTime: newLockEndTime,
+      });
+
+      console.log(
+        `⏱️ Penalty: session locked until ${new Date(newLockEndTime).toLocaleTimeString()}`,
+      );
+
+      chrome.notifications.create({
+        type: 'basic',
+        iconUrl: chrome.runtime.getURL('icon-128.png'),
+        title: 'Deep Focus: Tab Closed + Penalty',
+        message: `Closed ${blockedSite.url}. Session locked: you can't stop it until ${new Date(newLockEndTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`,
+        priority: 2,
+      });
+    }
+  } catch (error) {
+    console.error('Error in tab activation handler:', error);
+  }
+});
 
 // Keepalive: Handle messages from offscreen to keep service worker alive
 chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {

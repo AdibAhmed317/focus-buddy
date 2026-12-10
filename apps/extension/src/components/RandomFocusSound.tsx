@@ -1,5 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
-import { Play, Square, Upload, Clock, Music, Pause } from 'lucide-react';
+import { Play, Square, Upload, Clock, Music, Pause, Lock } from 'lucide-react';
+import {
+  SessionMode,
+  DeepFocusConfig,
+  EnforcementLevel,
+} from '@/lib/deepFocusTypes';
 
 interface Sound {
   id: string;
@@ -44,6 +49,12 @@ const RandomFocusSound = ({
   const [customSounds, setCustomSounds] = useState<Sound[]>([]);
   const [timeUntilNextSound, setTimeUntilNextSound] = useState<number>(0);
 
+  // Deep Focus Mode states
+  const [sessionMode, setSessionMode] = useState<SessionMode>('FOCUS');
+  const [enforcementLevel, setEnforcementLevel] = useState<EnforcementLevel>(0);
+  const [emergencyLockEnabled, setEmergencyLockEnabled] = useState(false);
+  const [emergencyLockDuration, setEmergencyLockDuration] = useState(5);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isRunningRef = useRef(false);
   const timeUntilNextSoundRef = useRef(0);
@@ -53,12 +64,28 @@ const RandomFocusSound = ({
     const loadSettings = () => {
       try {
         chrome.storage.local.get(
-          ['minMinutes', 'maxMinutes', 'selectedSound', 'customSounds'],
+          [
+            'minMinutes',
+            'maxMinutes',
+            'selectedSound',
+            'customSounds',
+            'sessionMode',
+            'enforcementLevel',
+            'emergencyLockEnabled',
+            'emergencyLockDuration',
+          ],
           (result: any) => {
             if (result.minMinutes) setMinMinutes(result.minMinutes);
             if (result.maxMinutes) setMaxMinutes(result.maxMinutes);
             if (result.selectedSound) setSelectedSound(result.selectedSound);
             if (result.customSounds) setCustomSounds(result.customSounds);
+            if (result.sessionMode) setSessionMode(result.sessionMode);
+            if (result.enforcementLevel !== undefined)
+              setEnforcementLevel(result.enforcementLevel);
+            if (result.emergencyLockEnabled !== undefined)
+              setEmergencyLockEnabled(result.emergencyLockEnabled);
+            if (result.emergencyLockDuration)
+              setEmergencyLockDuration(result.emergencyLockDuration);
           },
         );
       } catch (error) {
@@ -77,11 +104,24 @@ const RandomFocusSound = ({
         maxMinutes,
         selectedSound,
         customSounds,
+        sessionMode,
+        enforcementLevel,
+        emergencyLockEnabled,
+        emergencyLockDuration,
       });
     } catch (error) {
       console.error('Error saving settings:', error);
     }
-  }, [minMinutes, maxMinutes, selectedSound, customSounds]);
+  }, [
+    minMinutes,
+    maxMinutes,
+    selectedSound,
+    customSounds,
+    sessionMode,
+    enforcementLevel,
+    emergencyLockEnabled,
+    emergencyLockDuration,
+  ]);
 
   // Poll background state to sync timer when switching pages
   useEffect(() => {
@@ -124,23 +164,44 @@ const RandomFocusSound = ({
     };
   }, [isPaused, isRunning]);
 
-  const sendMessage = (action: string, payload?: Record<string, unknown>) => {
+  const sendMessage = async (
+    action: string,
+    payload?: Record<string, unknown>,
+  ) => {
     try {
       if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
-        chrome.runtime.sendMessage({ action, ...payload });
+        const response = await chrome.runtime.sendMessage({
+          type: action,
+          ...payload,
+        });
+        return response;
       }
-    } catch {
-      // Ignore messaging errors
+    } catch (error) {
+      console.error('Message error:', error);
+      throw error;
     }
   };
 
-  const handleStart = () => {
+  const handleStart = async () => {
     if (minMinutes >= maxMinutes) {
       alert('Min must be less than Max');
       return;
     }
 
     setIsPaused(false);
+
+    // Prepare Deep Focus config if needed
+    const deepFocusConfig: DeepFocusConfig | undefined =
+      sessionMode === 'DEEP_FOCUS'
+        ? {
+            enforcementLevel: enforcementLevel,
+            allowUnlock: true,
+            penaltyMinutes: 5,
+            maxUnlockAttempts: 3,
+            emergencyLock: emergencyLockEnabled,
+            emergencyLockDuration: emergencyLockDuration,
+          }
+        : undefined;
 
     // In popup: open dedicated small window and let that instance own the timers
     if (launchesWindowOnStart) {
@@ -182,52 +243,94 @@ const RandomFocusSound = ({
 
         isRunningRef.current = true;
         setIsRunning(true);
-        sendMessage('START_TIMER', {
+        await sendMessage('START_TIMER', {
           minMinutes,
           maxMinutes,
           selectedSound,
           customSounds,
+          sessionMode,
+          deepFocusConfig,
         });
       } catch (error) {
-        console.error('Error opening focus window:', error);
+        console.error('Error opening focus window or starting timer:', error);
+        alert('Failed to start session. Please try again.');
+        isRunningRef.current = false;
+        setIsRunning(false);
       }
 
       return;
     }
 
-    isRunningRef.current = true;
-    setIsRunning(true);
-    sendMessage('START_TIMER', {
-      minMinutes,
-      maxMinutes,
-      selectedSound,
-      customSounds,
-    });
+    try {
+      isRunningRef.current = true;
+      setIsRunning(true);
+      await sendMessage('START_TIMER', {
+        minMinutes,
+        maxMinutes,
+        selectedSound,
+        customSounds,
+        sessionMode,
+        deepFocusConfig,
+      });
+    } catch (error) {
+      console.error('Error starting timer:', error);
+      alert('Failed to start session. Please try again.');
+      isRunningRef.current = false;
+      setIsRunning(false);
+    }
   };
 
-  const handleStop = () => {
+  const handleStop = async () => {
+    // Ask the background first: it refuses while a Deep Focus lock
+    // (emergency lock or tab-switch penalty) is running, and the UI
+    // must not show "stopped" while the session and blocking continue.
+    try {
+      const response = await sendMessage('STOP_TIMER', { completed: true });
+      if (response?.success === false) {
+        alert(response.error || 'This session cannot be stopped yet.');
+        return;
+      }
+    } catch (error) {
+      console.error('Error stopping timer:', error);
+      return;
+    }
+
     isRunningRef.current = false;
     setIsRunning(false);
     setIsPaused(false);
     setTimeUntilNextSound(0);
     timeUntilNextSoundRef.current = 0;
-
-    sendMessage('STOP_TIMER', { completed: true });
   };
 
-  const handlePause = () => {
+  const handlePause = async () => {
     if (!isRunning || isPaused) return;
+
+    // Like Stop: the background refuses while a Deep Focus lock is running,
+    // so only switch the UI to paused once it confirms.
+    try {
+      const response = await sendMessage('PAUSE_TIMER');
+      if (response?.success === false) {
+        alert(response.error || 'This session cannot be paused yet.');
+        return;
+      }
+    } catch (error) {
+      console.error('Error pausing timer:', error);
+      return;
+    }
+
     isRunningRef.current = false;
     setIsPaused(true);
-
-    sendMessage('PAUSE_TIMER');
   };
 
-  const handleResume = () => {
+  const handleResume = async () => {
     if (!isRunning || !isPaused) return;
     isRunningRef.current = true;
     setIsPaused(false);
-    sendMessage('RESUME_TIMER');
+    try {
+      await sendMessage('RESUME_TIMER');
+    } catch (error) {
+      console.error('Error resuming timer:', error);
+    }
   };
 
   // Auto-start from URL parameter
@@ -357,6 +460,104 @@ const RandomFocusSound = ({
             />
           </div>
         </div>
+      </div>
+
+      {/* Deep Focus Mode Section */}
+      <div className='bg-card rounded-lg p-2 border border-border mb-3'>
+        <div className='flex items-center gap-2 mb-2'>
+          <Lock className='w-3 h-3 text-muted-foreground' />
+          <span className='text-xs font-medium text-foreground'>
+            Focus Mode
+          </span>
+        </div>
+
+        <div className='flex gap-2 mb-3'>
+          <button
+            onClick={() => setSessionMode('FOCUS')}
+            disabled={isRunning}
+            className={`flex-1 h-8 px-3 rounded-lg text-xs font-medium transition-all ${
+              sessionMode === 'FOCUS'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-secondary text-muted-foreground hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed'
+            }`}
+          >
+            Standard
+          </button>
+          <button
+            onClick={() => setSessionMode('DEEP_FOCUS')}
+            disabled={isRunning}
+            className={`flex-1 h-8 px-3 rounded-lg text-xs font-medium transition-all ${
+              sessionMode === 'DEEP_FOCUS'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-secondary text-muted-foreground hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed'
+            }`}
+          >
+            Deep Focus
+          </button>
+        </div>
+
+        {sessionMode === 'DEEP_FOCUS' && (
+          <div className='space-y-3 pt-2 border-t border-border'>
+            {/* Enforcement Level */}
+            <div>
+              <label className='text-xs font-medium text-foreground block mb-2'>
+                Enforcement Level
+              </label>
+              <select
+                value={enforcementLevel}
+                onChange={(e) =>
+                  setEnforcementLevel(
+                    parseInt(e.target.value) as EnforcementLevel,
+                  )
+                }
+                disabled={isRunning}
+                className='w-full h-8 px-2 rounded-lg bg-secondary border border-border text-foreground text-xs font-medium appearance-none focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed'
+              >
+                <option value={0}>Blocking Only</option>
+                <option value={1}>Basic (Tab Switching)</option>
+                <option value={2}>Advanced (+ Idle)</option>
+                <option value={3}>Strict (All Triggers)</option>
+              </select>
+            </div>
+
+            {/* Emergency Lock */}
+            <div className='flex items-center gap-2'>
+              <input
+                type='checkbox'
+                id='emergency-lock'
+                checked={emergencyLockEnabled}
+                onChange={(e) => setEmergencyLockEnabled(e.target.checked)}
+                disabled={isRunning}
+                className='w-4 h-4 rounded border-border bg-secondary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+              />
+              <label
+                htmlFor='emergency-lock'
+                className='text-xs font-medium text-foreground cursor-pointer flex-1'
+              >
+                Emergency Lock (Pro)
+              </label>
+            </div>
+
+            {emergencyLockEnabled && (
+              <div>
+                <label className='text-xs font-medium text-foreground block mb-1'>
+                  Duration: {emergencyLockDuration} min
+                </label>
+                <input
+                  type='range'
+                  min='1'
+                  max='60'
+                  value={emergencyLockDuration}
+                  onChange={(e) =>
+                    setEmergencyLockDuration(parseInt(e.target.value))
+                  }
+                  disabled={isRunning}
+                  className='w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+                />
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Sound Selection Section */}

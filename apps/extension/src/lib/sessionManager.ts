@@ -1,3 +1,5 @@
+import { SessionMode, DeepFocusConfig } from './deepFocusTypes';
+
 // Types for focus session tracking
 export interface FocusSession {
   id: string;
@@ -6,6 +8,15 @@ export interface FocusSession {
   duration: number; // Duration in milliseconds
   soundsPlayed: number; // Number of focus reminders during session
   status: 'active' | 'paused' | 'completed' | 'cancelled';
+
+  // Deep Focus Mode support - default to FOCUS for backward compatibility
+  mode?: SessionMode;
+  deepFocusConfig?: DeepFocusConfig;
+
+  // Distraction tracking for Deep Focus
+  distractionAttempts?: number; // Count of blocked attempts
+  unlockAttempts?: number; // Count of unlock attempts in Deep Focus
+  emergencyLockStarted?: number | null; // Timestamp when emergency lock started
 }
 
 export interface SessionStats {
@@ -15,6 +26,11 @@ export interface SessionStats {
   currentStreak: number; // consecutive days with at least one session
   todayFocusTime: number; // milliseconds
   weekFocusTime: number; // milliseconds
+
+  // Deep Focus specific stats
+  distractionAttempts?: number; // Total blocked attempts across all sessions
+  focusIntegrityScore?: number; // 0-100 score based on completion rate
+  deepFocusSessions?: number; // Count of sessions run in Deep Focus mode
 }
 
 // Session manager for background script
@@ -23,7 +39,10 @@ export class SessionManager {
   private readonly STORAGE_KEY = 'focusSessions';
   private readonly MAX_SESSIONS = 1000; // Keep last 1000 sessions
 
-  async startSession(): Promise<FocusSession> {
+  async startSession(
+    mode: SessionMode = 'FOCUS',
+    deepFocusConfig?: DeepFocusConfig,
+  ): Promise<FocusSession> {
     const session: FocusSession = {
       id: crypto.randomUUID(),
       startTime: Date.now(),
@@ -31,6 +50,11 @@ export class SessionManager {
       duration: 0,
       soundsPlayed: 0,
       status: 'active',
+      mode: mode || 'FOCUS', // Default to FOCUS for backward compatibility
+      deepFocusConfig: mode === 'DEEP_FOCUS' ? deepFocusConfig : undefined,
+      distractionAttempts: mode === 'DEEP_FOCUS' ? 0 : undefined,
+      unlockAttempts: mode === 'DEEP_FOCUS' ? 0 : undefined,
+      emergencyLockStarted: mode === 'DEEP_FOCUS' ? null : undefined,
     };
 
     this.currentSession = session;
@@ -60,6 +84,42 @@ export class SessionManager {
       this.currentSession.soundsPlayed++;
       await this.saveSessions();
     }
+  }
+
+  async recordBlockAttempt(): Promise<void> {
+    if (this.currentSession && this.currentSession.mode === 'DEEP_FOCUS') {
+      this.currentSession.distractionAttempts =
+        (this.currentSession.distractionAttempts || 0) + 1;
+      await this.saveSessions();
+    }
+  }
+
+  async recordUnlockAttempt(): Promise<void> {
+    if (this.currentSession && this.currentSession.mode === 'DEEP_FOCUS') {
+      this.currentSession.unlockAttempts =
+        (this.currentSession.unlockAttempts || 0) + 1;
+      await this.saveSessions();
+    }
+  }
+
+  async startEmergencyLock(): Promise<void> {
+    if (this.currentSession && this.currentSession.mode === 'DEEP_FOCUS') {
+      this.currentSession.emergencyLockStarted = Date.now();
+      await this.saveSessions();
+    }
+  }
+
+  isEmergencyLocked(config?: DeepFocusConfig): boolean {
+    if (
+      !this.currentSession ||
+      !config?.emergencyLock ||
+      !this.currentSession.emergencyLockStarted
+    ) {
+      return false;
+    }
+    const elapsed = Date.now() - this.currentSession.emergencyLockStarted;
+    const lockDuration = (config.emergencyLockDuration || 0) * 60 * 1000;
+    return elapsed < lockDuration;
   }
 
   async endSession(
@@ -128,6 +188,25 @@ export class SessionManager {
     // Calculate streak
     const currentStreak = this.calculateStreak(focusSessions);
 
+    // Deep Focus stats
+    const deepFocusSessions = focusSessions.filter(
+      (s) => s.mode === 'DEEP_FOCUS',
+    );
+    const deepFocusSessionCount = deepFocusSessions.length;
+    const totalDistractionAttempts = deepFocusSessions.reduce(
+      (sum, s) => sum + (s.distractionAttempts || 0),
+      0,
+    );
+
+    // Focus Integrity Score: percentage of sessions completed vs cancelled
+    const completedSessions = focusSessions.filter(
+      (s) => s.status === 'completed',
+    ).length;
+    const focusIntegrityScore =
+      totalSessions > 0
+        ? Math.round((completedSessions / totalSessions) * 100)
+        : 0;
+
     return {
       totalSessions,
       totalFocusTime,
@@ -135,6 +214,9 @@ export class SessionManager {
       currentStreak,
       todayFocusTime,
       weekFocusTime,
+      distractionAttempts: totalDistractionAttempts,
+      focusIntegrityScore,
+      deepFocusSessions: deepFocusSessionCount,
     };
   }
 

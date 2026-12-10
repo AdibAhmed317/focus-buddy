@@ -1,9 +1,16 @@
 {
   "manifest_version": 3,
   "name": "Focus Buddy",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "A productivity extension to keep you focused",
-  "permissions": ["storage", "alarms", "declarativeNetRequest", "offscreen"],
+  "permissions": [
+    "storage",
+    "alarms",
+    "declarativeNetRequest",
+    "offscreen",
+    "tabs",
+    "notifications"
+  ],
   "host_permissions": ["<all_urls>"],
   "background": {
     "service_worker": "background.js"
