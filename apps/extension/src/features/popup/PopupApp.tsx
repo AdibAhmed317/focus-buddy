@@ -8,6 +8,7 @@ import { ProProvider } from '../../contexts/ProContext';
 import RandomFocusSound from '../../components/RandomFocusSound';
 import Analytics from '../../pages/Analytics';
 import Presets from '../../pages/Presets';
+import About from '../../pages/About';
 
 const queryClient = new QueryClient();
 
@@ -19,6 +20,7 @@ const PopupNav = () => (
         <Route path='/' element={<RandomFocusSound />} />
         <Route path='/analytics' element={<Analytics />} />
         <Route path='/presets' element={<Presets />} />
+        <Route path='/about' element={<About />} />
       </Routes>
     </main>
   </div>

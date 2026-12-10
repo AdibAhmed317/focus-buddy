@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 const LINKS = [
   { path: '/presets', label: 'Presets' },
   { path: '/analytics', label: 'Stats' },
+  { path: '/about', label: 'About' },
 ] as const;
 
 const linkClass =

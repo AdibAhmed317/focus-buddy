@@ -10,6 +10,7 @@ import Analytics from './pages/Analytics';
 import Presets from './pages/Presets';
 import Upgrade from './pages/Upgrade';
 import NotFound from './pages/NotFound';
+import About from './pages/About';
 
 const queryClient = new QueryClient();
 
@@ -39,6 +40,7 @@ const App = () => (
               <Route path='/analytics' element={<Analytics />} />
               <Route path='/presets' element={<Presets />} />
               <Route path='/upgrade' element={<Upgrade />} />
+              <Route path='/about' element={<About />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path='*' element={<NotFound />} />
             </Route>
